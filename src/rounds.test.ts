@@ -42,7 +42,7 @@ test('quick clears advance the next group without mutating living enemy health; 
  g.roundIntensity=0;g.update(.05);assert.equal(g.roundSpawned,2);
 });
 test('first escaped enemy still ends a round, and leaving a shop settles only once',()=>{
- const g=start();g.update(.01);const e=g.enemies[0];g.formations.clear();g.enemies=[{...e,x:-g.x,lane:-g.lane as -1|1,distance:-2,shooter:false}];g.shotTimer=999;g.update(.01);assert.equal(g.phase,'lost');
+ const g=start();g.update(.01);const e=g.enemies[0];g.formations.clear();g.enemies=[{...e,x:-g.x,lane:-g.lane as -1|1,distance:-2,shooter:false}];g.shotTimer=999;g.update(.01);assert.equal(g.phase,'overrun');
  const shop=start();clear(shop);shop.finish();assert.equal(shop.phase,'lost');assert.equal(shop.save.runs,1);shop.finish();assert.equal(shop.save.runs,1);
 });
 test('every fourth round ends with a giant escorted by a separate infantry formation',()=>{

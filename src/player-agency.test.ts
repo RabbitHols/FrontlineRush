@@ -6,7 +6,8 @@ function isolated(){const g=new Game(freshSave(),42);g.start();g.enemies=[];g.fo
 test('the first escaped enemy ends the run once, even with troops remaining',()=>{
  const g=isolated(),template=new Game(freshSave(),42).enemies[0];g.shotTimer=999;
  g.enemies=Array.from({length:20},(_,i)=>({...template,id:900+i,wave:100,lane:-1 as const,x:-2.35,distance:-2,shooter:false}));
- g.update(.01);assert.equal(g.defense,0);assert.equal(g.soldiers,12);assert.equal(g.phase,'lost');
+ g.update(.01);assert.equal(g.defense,0);assert.equal(g.soldiers,12);assert.equal(g.phase,'overrun');
+ for(let i=0;i<200&&g.phase==='overrun';i++)g.update(.05);assert.equal(g.phase,'lost');
  assert.equal(g.events.filter(e=>e.type==='breach').length,1);assert.equal(g.events.filter(e=>e.type==='end').length,1);
  const runs=g.save.runs;g.update(.05);assert.equal(g.save.runs,runs);
  g.reset();assert.equal(g.defense,1);

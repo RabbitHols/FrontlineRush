@@ -249,11 +249,11 @@ export class World {
     const g=this.game;const ready=g.phase==='ready';const distance=g.distance;
     const cameraX=ready && window.innerWidth>700 ? -7 : 0;
     const crowdZoom=Math.min(1,Math.max(0,(Math.ceil(Math.max(g.soldiers,this.squad.count+this.squad.pendingLosses)/5)-3)/7));
-    const cameraBlend=Math.min(1,dt*4);
+    const cameraBlend=Math.min(1,dt*4);const ambush=!!g.overrun;const animationTime=g.elapsed+(g.overrun?.age??0);
     this.camera.position.x+=(cameraX-this.camera.position.x)*cameraBlend;
-    this.camera.position.y+=(15+crowdZoom*2-this.camera.position.y)*cameraBlend;
-    this.camera.position.z+=(-18-crowdZoom*8-this.camera.position.z)*cameraBlend;
-    this.camera.setTarget(new Vector3(this.camera.position.x,0,14+crowdZoom));
+    this.camera.position.y+=(15+crowdZoom*2+(ambush?2:0)-this.camera.position.y)*cameraBlend;
+    this.camera.position.z+=(-18-crowdZoom*8-(ambush?5:0)-this.camera.position.z)*cameraBlend;
+    this.camera.setTarget(new Vector3(this.camera.position.x,0,(ambush?4:14)+crowdZoom));
     this.syncGates();this.syncObstacles(dt);this.syncPowerups();this.syncBridges();
     if(this.biomeId!==g.config.id){this.biomeId=g.config.id;this.coast.configure(g.config);this.scene.fogColor=Color3.FromHexString(g.config.fog);this.scene.clearColor=Color4.FromHexString(g.config.fog+'ff');}
     this.coast.update(distance,time);
@@ -267,12 +267,12 @@ export class World {
       this.assets.animate(this.alliedGiant,g.elapsed,g.phase==='playing',g.phase==='playing');
     }else this.alliedGiant?.setEnabled(false);
     g.gates.forEach((gate,i)=>{const m=this.gateMeshes[i];m.setEnabled(!gate.passed && gate.distance-distance<75);m.position.z=gate.distance-distance+3;});
-    const visibleEnemies=g.enemies.filter(e=>!e.dead&&e.distance-distance<90&&e.distance-distance>-4);
+    const visibleEnemies=g.enemies.filter(e=>!e.dead&&e.distance-distance<90&&e.distance-distance>(ambush?-25:-4));
     const infantry=visibleEnemies.filter(e=>!e.boss);
     for(const body of this.airborne){body.age+=dt;body.x+=body.vx*dt;body.z+=body.vz*dt-(g.phase==='playing'?PLAYER_SPEED*dt:0);body.y=body.vy*body.age-7*body.age*body.age;body.roll+=body.spin*dt;body.heading+=body.yaw*dt;}
     this.airborne=this.airborne.filter(body=>body.y>-5&&body.age<3);
     for(const casualty of this.enemyCrowd.casualties)casualty.z-=(g.phase==='playing'?PLAYER_SPEED*dt:0);
-    this.enemyCrowd.display([...infantry.map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,scale:e.scale,...(e.entry?entryPose(e.entry,g.elapsed,e.lane,e.slotX):{})})),...g.skyRaiders.filter(e=>e.age>=e.warning).map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,y:e.y,scale:e.scale})),...this.airborne.map(body=>({...body,hurt:.25}))],dt,g.elapsed*1.6,g.phase==='playing',Math.PI);
+    this.enemyCrowd.display([...infantry.map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,scale:e.scale,heading:e.facing??0,...(e.entry?entryPose(e.entry,g.elapsed,e.lane,e.slotX):{})})),...g.skyRaiders.filter(e=>e.age>=e.warning).map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,y:e.y,scale:e.scale})),...this.airborne.map(body=>({...body,hurt:.25}))],dt,animationTime*1.6,g.phase==='playing'||(g.phase==='overrun'&&(g.overrun?.fireAt===null||g.overrun!.age<g.overrun!.fireAt!)),Math.PI);
     this.dropRings.update(g.skyRaiders.filter(e=>!e.landed),e=>({x:e.x,y:.12,z:e.distance-distance+3,sx:.7+Math.sin(g.elapsed*12)*.08,sy:1,sz:.7+Math.sin(g.elapsed*12)*.08}));
     this.shooterRings.update(infantry.filter(e=>e.shooter&&!e.entry),e=>{const s=e.scale*(e.fireTimer<.25?1.35:1);return {x:e.x,y:.12,z:e.distance-distance+3,sx:s,sy:s,sz:s};});
     const giants=new Set(visibleEnemies.filter(e=>e.boss).map(e=>e.id));
@@ -282,15 +282,15 @@ export class World {
       let mesh=this.enemyMeshes.get(enemy.id);
       if(!mesh&&this.assetsLoaded){mesh=this.soldier(true);mesh.scaling.setAll(enemy.scale);this.enemyMeshes.set(enemy.id,mesh);this.healthBar(enemy.id);}
       if(mesh){
-        mesh.position.set(enemy.x,0,enemy.distance-distance+3);mesh.rotation.y=Math.PI;
-        this.assets.animate(mesh,g.elapsed*.55,g.phase==='playing',false,.65);
+        mesh.position.set(enemy.x,0,enemy.distance-distance+3);mesh.rotation.y=Math.PI+(enemy.facing??0);
+        this.assets.animate(mesh,animationTime*.55,g.phase==='playing'||(g.phase==='overrun'&&!enemy.facing),false,.65);
         const bar=this.healthBars.get(enemy.id)!;bar.root.position.set(enemy.x,enemy.scale*2.1+.55,enemy.distance-distance+3);
         bar.ratio=Math.max(0,enemy.hp/enemy.maxHp);bar.fill.scaling.x=Math.max(.001,bar.ratio);bar.fill.position.x=-1.45*(1-bar.ratio);bar.fill.material=this.mats[bar.ratio>.5?'green':bar.ratio>.2?'yellow':'red'];
       }
     }
     const hostile=new Set(g.enemyBullets.map(b=>b.id));
     for(const [id,m]of this.enemyBulletMeshes)if(!hostile.has(id)){m.dispose();this.enemyBulletMeshes.delete(id);}
-    for(const b of g.enemyBullets){let m=this.enemyBulletMeshes.get(b.id);if(!m){m=this.box('hostile-bullet',.30,.30,1.15,'hostile',0,.85,0);this.enemyBulletMeshes.set(b.id,m);}m.position.set(b.x,.85,b.distance-distance+3);m.rotation.y=Math.atan2(b.vx,b.vz);}
+    for(const b of g.enemyBullets){let m=this.enemyBulletMeshes.get(b.id);if(!m){m=this.box('hostile-bullet',.30,.30,1.15,'hostile',0,.85,0);this.enemyBulletMeshes.set(b.id,m);}m.scaling.set(b.victimId===undefined?1:.55,b.victimId===undefined?1:.55,b.victimId===undefined?1:.75);m.position.set(b.x,.85,b.distance-distance+3);m.rotation.y=Math.atan2(b.vx,b.vz);}
     this.playerBullets.update(g.bullets.filter(b=>b.launched!==false&&!b.empowered),b=>({x:b.x,y:b.y??.83,z:b.distance-distance+3,sx:b.weapon==='grenade'?.38:b.weapon==='heavy'?.16:b.weapon==='shotgun'?.13:.10,sy:b.weapon==='grenade'?.38:b.weapon==='heavy'?.16:b.weapon==='shotgun'?.13:.10,sz:b.weapon==='grenade'?.38:b.weapon==='sniper'?1.9:b.weapon==='heavy'?1.2:b.weapon==='rapid'?.6:.85}));
     this.tracerGlow.update(g.bullets.filter(b=>b.launched!==false&&!b.empowered&&b.weapon!=='grenade'),b=>({x:b.x,y:b.y??.83,z:b.distance-distance+2.55,sx:b.weapon==='heavy'?.32:.24,sy:b.weapon==='heavy'?.32:.24,sz:b.weapon==='piercing'||b.weapon==='sniper'?2.6:1.65}));
     for(let i=this.blasts.length-1;i>=0;i--){const blast=this.blasts[i];blast.age+=dt;blast.mesh.scaling.set(1+blast.age*14,Math.max(.05,1-blast.age*2),1+blast.age*14);blast.mesh.position.z-=(g.phase==='playing'?PLAYER_SPEED*dt:0);if(blast.age>.45){blast.mesh.dispose();this.blasts.splice(i,1);}}

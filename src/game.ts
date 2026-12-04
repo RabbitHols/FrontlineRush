@@ -12,7 +12,7 @@ import {EnemyGrid} from './enemy-grid';
 import { ARMY_CAP,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,squadDps,coastConfig,shotCount,startingArmy } from './progression';
 import { Director,initialPerformance,clamp,type Performance,type WavePlan } from './director';
 export {upgradeCost} from './progression';
-export type Phase='ready'|'playing'|'paused'|'shopping'|'lost';
+export type Phase='ready'|'playing'|'paused'|'shopping'|'overrun'|'lost';
 export type Save={version:3;tutorialComplete:boolean;completedRuns:number;weaponTrials:WeaponMode[];locale?:string;coins:number;army:number;power:number;best:number;sound:boolean;bestTime:number;bestWave:number;runs:number;lossStreak:number;performance:Performance};
 export const freshSave=():Save=>({version:3,tutorialComplete:false,completedRuns:0,weaponTrials:[],coins:0,army:0,power:0,best:0,sound:true,bestTime:0,bestWave:0,runs:0,lossStreak:0,performance:initialPerformance()});
 export function parseSave(raw:string|null):Save{
@@ -33,10 +33,10 @@ export function parseSave(raw:string|null):Save{
 export const applyGate=(count:number,op:string,value:number)=>clamp(op==='×'?count*value:op==='+'?count+value:count-value,1,ARMY_CAP);
 export type Encounter='swarm'|'giant'|'shooters';
 export type Gate={encounter?:Encounter;threatLane?:Lane;deployed?:boolean;id:number;distance:number;passed:boolean;lucky:boolean;left:GateChoice;right:GateChoice};
-export type Enemy={entry?:Entry;lane:Lane;id:number;x:number;distance:number;hp:number;maxHp:number;speed:number;charging:boolean;boss:boolean;dead:boolean;shooter:boolean;fireTimer:number;wave:number;slotX:number;slotZ:number;scale:number;radius:number;contactDamage:number};
+export type Enemy={facing?:number;entry?:Entry;lane:Lane;id:number;x:number;distance:number;hp:number;maxHp:number;speed:number;charging:boolean;boss:boolean;dead:boolean;shooter:boolean;fireTimer:number;wave:number;slotX:number;slotZ:number;scale:number;radius:number;contactDamage:number};
 export type EnemyFormation={ambient?:boolean;releaseAt?:number;lane:Lane;wave:number;x:number;distance:number;speed:number;halfWidth:number;hp:number;unitHp:number;columns:number};
 export type Bullet={empowered?:boolean;id:number;x:number;distance:number;damage:number;dead:boolean;delay?:number;launched?:boolean;blastLimit?:number;explosionSound?:boolean;flight?:number;flightTime?:number;origin?:number;landing?:number;travelled?:number;range?:number;vx?:number;y?:number;scale?:number;troopId?:number;lane?:Lane;weapon?:WeaponMode;remainingHits?:number;hitIds?:number[];retention?:number};
-export type EnemyBullet=Bullet&{vx:number;vz:number};
+export type EnemyBullet=Bullet&{vx:number;vz:number;victimId?:number;targetX?:number;targetDistance?:number;startX?:number};
 export type GameEvent={type:'round-clear'|'guard'|'entry-land'|'crate-break'|'ability'|'breach'|'tutorial'|'airdrop'|'drop-land'|'drop-contact'|'muzzle'|'powerup'|'explosion'|'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;silent?:boolean;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;fallen?:{id:number;scale:number};victim?:{id:number;scale:number;blastX:number;blastDistance:number};troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
 export type ObstacleChoice={kind:'wall'|'bars'|'open';cost:number};
 export type Obstacle={id:number;distance:number;passed:boolean;brokenLane?:Lane;left:ObstacleChoice;right:ObstacleChoice};
@@ -44,6 +44,7 @@ export type ShootPowerup={id:number;lane:Lane;distance:number;hp:number;maxHp:nu
 export type Metrics={shots:number;hits:number;kills:number;seconds:number;distance:number;spawned:number;contacts:number;enemyShots:number;enemyHits:number;losses:number;nearKills:number;midKills:number;farKills:number;pressureShots:number;pressureHits:number};
 const metrics=():Metrics=>({shots:0,hits:0,kills:0,seconds:0,distance:0,spawned:0,contacts:0,enemyShots:0,enemyHits:0,losses:0,nearKills:0,midKills:0,farKills:0,pressureShots:0,pressureHits:0});
 export class Game{
+  overrun:{age:number;rear:number;army:number;shotTimer:number;attackers:number[];targeted:Set<number>;fireAt:number|null}|undefined;
   rounds=false;round=0;roundCoins=0;roundPower=0;guard=0;shopOffers:RoundOffer[]=[];
   roundStarted=0;roundSpawned=0;roundIntensity=0;roundLastReward=0;
   private roundNextAt=0;private roundLastSpawn=0;private roundKills=0;private roundLosses=0;private roundSupply=false;private roundBaseStrength=1;
@@ -72,10 +73,53 @@ export class Game{
     this.events.push({type:'ability',x:this.x,distance:this.playerDistance,text:'RAFFICA SPECIALE'});return true;
   }
   private breach(enemy:Enemy){
-    this.defense=0;
+    if(this.phase!=='playing'||this.overrun)return;
+    this.defense=0;this.phase='overrun';this.bullets=[];this.enemyBullets=[];this.giantUntil=0;this.abilityUntil=0;
+    const attackers=this.enemies.filter(e=>!e.dead&&!e.entry&&e.wave===enemy.wave).sort((a,b)=>a.distance-b.distance).slice(0,10);
+    this.overrun={age:0,rear:this.playerDistance-Math.max(2,(Math.ceil(this.soldiers/5)-1)*.68)-2.4,army:this.soldiers,shotTimer:0,attackers:attackers.map(e=>e.id),targeted:new Set(),fireAt:null};
     this.events.push({type:'breach',x:enemy.x,distance:enemy.distance});
     this.endReason='La difesa del ponte è caduta. Intercetta i gruppi in entrambe le corsie.';
-    this.finish();
+  }
+  private updateOverrun(dt:number){
+    const sequence=this.overrun!;sequence.age+=dt;
+    // Freeze the road and active-play clock. Recruits finish joining the stranded squad.
+    if(sequence.fireAt===null||sequence.age<sequence.fireAt)this.troops.update(dt);
+    const attackers=sequence.attackers.map(id=>this.enemies.find(e=>e.id===id)!).filter(Boolean);
+    for(let i=0;i<attackers.length;i++){
+      const e=attackers[i],destination=sequence.rear-Math.floor(i/5)*.7;
+      e.distance=Math.max(destination,e.distance-dt*11);
+      if(e.distance<=destination+.05){
+        const aim=Math.PI+Math.atan2(this.troops.center(this.x)-e.x,this.playerDistance-e.distance);
+        e.facing=(e.facing??0)+(aim-(e.facing??0))*Math.min(1,dt*9);
+        sequence.fireAt??=sequence.age+.35;
+      }
+    }
+    if(sequence.fireAt!==null&&sequence.age>=sequence.fireAt){
+      sequence.shotTimer-=dt;
+      if(sequence.shotTimer<=0){
+        const victim=this.troops.units.filter(u=>!sequence.targeted.has(u.id)).sort((a,b)=>a.z-b.z)[0];
+        const ready=attackers.filter((e,i)=>e.distance<=sequence.rear-Math.floor(i/5)*.7+.05&&(e.facing??0)>1.5);
+        if(victim&&ready.length){
+          const shooter=ready[sequence.targeted.size%ready.length];sequence.targeted.add(victim.id);
+          const targetX=this.troops.center(this.x)+victim.x,targetDistance=this.playerDistance+victim.z;
+          const flightTime=.28+Math.min(.2,Math.abs(targetDistance-shooter.distance)/35);
+          this.enemyBullets.push({id:this.id++,x:shooter.x,startX:shooter.x,distance:shooter.distance,origin:shooter.distance,targetX,targetDistance,victimId:victim.id,damage:1,dead:false,vx:(targetX-shooter.x)/flightTime,vz:(targetDistance-shooter.distance)/flightTime,flight:0,flightTime});
+          this.events.push({type:'enemy-shot',x:shooter.x,distance:shooter.distance});
+          sequence.shotTimer=Math.max(.035,1.8/sequence.army);
+        }
+      }
+    }
+    for(const bullet of this.enemyBullets){
+      bullet.flight=(bullet.flight??0)+dt;const t=Math.min(1,bullet.flight/(bullet.flightTime??.35));
+      bullet.x=bullet.startX!+(bullet.targetX!-bullet.startX!)*t;bullet.distance=bullet.origin!+(bullet.targetDistance!-bullet.origin!)*t;
+      if(t>=1){
+        bullet.dead=true;const index=this.troops.units.findIndex(u=>u.id===bullet.victimId);
+        if(index>=0){const casualty={...this.troops.units.splice(index,1)[0]};this.soldiers--;this.stats.losses++;this.waveStats.losses++;
+          this.events.push({type:'hurt',x:this.troops.center(this.x)+casualty.x,distance:this.playerDistance+casualty.z,loss:1,troops:this.soldiers,casualties:[casualty]});}
+      }
+    }
+    this.enemyBullets=this.enemyBullets.filter(b=>!b.dead);
+    if(!this.soldiers&&!this.enemyBullets.length)this.finish();
   }
 
   skyRaiders:SkyRaider[]=[];skyRaids:SkyRaidReport[]=[];private nextSkyRaidAt=45;private skyRecoveryUntil=0;
@@ -103,6 +147,7 @@ export class Game{
   }
   get gateProgress(){const next=this.gates.find(g=>!g.passed);return next?clamp((this.playerDistance-this.lastGateDistance)/(next.distance-this.lastGateDistance),0,1):0;}
   reset(){
+    this.overrun=undefined;
     this.rounds=false;this.round=0;this.roundCoins=0;this.roundPower=0;this.guard=0;this.shopOffers=[];this.roundIntensity=0;this.roundLastReward=0;
     this.choreographed=false;this.bridges=[];this.stagedGroups=[];this.encounterHistory=[];this.encounterSerial=0;this.openingStep=0;this.nextEncounterAt=0;this.highArmySeconds=0;this.supplyAt=0;this.nextPreviewAt=0;
     this.defense=1;this.abilityCharge=0;this.abilityUntil=0;this.guided=false;this.trialMode=undefined;this.tutorialStep=0;this.nextTutorialWave=0;
@@ -332,7 +377,7 @@ export class Game{
     return true;
   }
   finish(){
-    if(this.phase!=='playing'&&this.phase!=='paused'&&this.phase!=='shopping')return;
+    if(this.phase!=='playing'&&this.phase!=='paused'&&this.phase!=='shopping'&&this.phase!=='overrun')return;
     this.observeWave();this.phase='lost';this.newRecord=this.elapsed>this.save.bestTime;
     this.earned=runReward(this.elapsed,this.runCoins);this.save.coins+=this.earned;this.save.best=Math.max(this.save.best,this.kills);this.save.bestTime=Math.max(this.save.bestTime,this.elapsed);this.save.bestWave=Math.max(this.save.bestWave,this.rounds?this.round:this.wave);this.save.runs++;
     if(this.elapsed>=30)this.save.completedRuns++;
@@ -533,6 +578,7 @@ export class Game{
     }
   }
   update(dt:number){
+    if(this.phase==='overrun'){dt=clamp(dt,0,.05);if(dt)this.updateOverrun(dt);return;}
     if(this.phase!=='playing')return;dt=clamp(dt,0,.05);if(!dt)return;
     this.troops.sync(this.soldiers);
     // Dense assaults refill quickly; every other portal creates a deliberate breathing window.

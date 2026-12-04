@@ -131,27 +131,27 @@ el('round-shop').addEventListener('keydown',event=>{
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
 });
-let settingsFocus:HTMLElement|null=null;
+let settingsFocus:HTMLElement|null=null;let pausedPhase:'playing'|'overrun'='playing';
 function openSettings(){
-  if(systemPaused||loading||!['ready','playing','paused','shopping'].includes(game.phase))return;
+  if(systemPaused||loading||!['ready','playing','paused','shopping','overrun'].includes(game.phase))return;
   settingsFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  if(game.phase==='playing'){game.phase='paused';keys.clear();pointer=null;syncAudio();}
+  if(game.phase==='playing'||game.phase==='overrun'){pausedPhase=game.phase;game.phase='paused';keys.clear();pointer=null;syncAudio();}
   el('pause-screen').hidden=false;el('quit').hidden=game.phase==='ready';
   el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');
   el('round-shop').inert=true;el('home').inert=true;document.querySelector<HTMLElement>('.topbar')!.inert=true;
   el('settings-close').focus({preventScroll:true});
 }
-function pause(){if(game.phase==='playing')openSettings();}
+function pause(){if(game.phase==='playing'||game.phase==='overrun')openSettings();}
 function resume(){
   if(systemPaused)return;
   languagePicker.close(false);el('pause-screen').hidden=true;
   el('round-shop').inert=false;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
-  if(game.phase==='paused'){game.phase='playing';resetDelta=true;syncAudio();canvas.focus();}
+  if(game.phase==='paused'){game.phase=pausedPhase;resetDelta=true;syncAudio();canvas.focus();}
   else settingsFocus?.focus({preventScroll:true});
 }
 function home() {
   if(systemPaused)return;
-  if(game.phase==='playing'||game.phase==='paused'||game.phase==='shopping'){game.finish();void save();}
+  if(game.phase==='playing'||game.phase==='paused'||game.phase==='shopping'||game.phase==='overrun'){game.finish();void save();}
   el('round-shop').inert=false;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;languagePicker.close(false);
   canvas.inert=false;resultsPending=false;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
   el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;el('round-shop').hidden=true;
@@ -202,7 +202,7 @@ for(const [id,lane] of [['lane-left',-1],['lane-right',1]] as const)el(id).addEv
 canvas.addEventListener('pointerdown', event => { if(systemPaused || game.phase !== 'playing' || pointer!==null)return; pointer = event.pointerId; lastPointerX = event.clientX; lastPointerY = event.clientY; canvas.setPointerCapture(event.pointerId);game.selectLane(event.clientX<canvas.clientWidth/2?-1:1); });
 canvas.addEventListener('pointermove', event => { if(systemPaused || pointer !== event.pointerId || game.phase !== 'playing')return; const dx=event.clientX-lastPointerX;if(Math.abs(dx)>12){game.selectLane(dx<0?-1:1);lastPointerX=event.clientX;} game.targetOffset = Math.max(-MANEUVER_BACK, Math.min(MANEUVER_FORWARD, game.targetOffset - (event.clientY - lastPointerY) * world.inputDepth / canvas.clientHeight)); lastPointerY = event.clientY; });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
-window.addEventListener('keydown', event => { if(systemPaused||languagePicker.open)return; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','A','d','D','w','W','s','S'].includes(event.key) && game.phase==='playing'){event.preventDefault();keys.add(event.key.toLowerCase());} if(event.key==='Escape'){if(game.phase==='playing')pause();else resume();} });
+window.addEventListener('keydown', event => { if(systemPaused||languagePicker.open)return; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','A','d','D','w','W','s','S'].includes(event.key) && game.phase==='playing'){event.preventDefault();keys.add(event.key.toLowerCase());} if(event.key==='Escape'){if(game.phase==='playing'||game.phase==='overrun')pause();else resume();} });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 // YouTube owns lifecycle events in Playables; browser visibility is only a local fallback.
 if (!platform.cloud) {
@@ -250,6 +250,7 @@ try {
       el('defense-status').classList.toggle('critical',game.defense===0);
       el('defense-status').querySelectorAll('svg').forEach((icon,i)=>icon.classList.toggle('empty',i>=game.defense));
     }
+    if(game.phase==='overrun'){game.update(dt);el('army').textContent=String(game.soldiers);el('army-stat').setAttribute('aria-label',`${t('TRUPPE / 50')}: ${game.soldiers}`);}
     let frameLoss=0;
     for(const event of game.events){
       const z=event.distance-game.distance+3;
@@ -263,7 +264,7 @@ try {
       else if(event.type==='obstacle'){world.burst(event.x,z,'red',18);}
       else if(event.type==='tutorial'){void save();}
       else if(event.type==='ability'){world.burst(event.x,z,'yellow',20);playCasino('bonus');}
-      else if(event.type==='breach'){world.burst(event.x,z,'red',6);if(audioAllowed())combatAudio.warning();}
+      else if(event.type==='breach'){keys.clear();pointer=null;el('lane-controls').hidden=true;world.burst(event.x,z,'red',6);if(audioAllowed())combatAudio.warning();}
       else if(event.type==='airdrop'){if(audioAllowed())combatAudio.warning();}
       else if(event.type==='crate-break'){world.breakCrate(event.x,z);}
       else if(event.type==='drop-land'||event.type==='entry-land'){world.burst(event.x,z,'yellow',4);}

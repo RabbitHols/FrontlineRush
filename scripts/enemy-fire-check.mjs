@@ -21,7 +21,7 @@ try{
  });
  await page.waitForFunction(()=>window.__frontline.game.phase==='lost');
  const loss=await page.evaluate(()=>({army:window.__frontline.game.soldiers,defense:window.__frontline.game.defense}));
- assert.ok(loss.army>0);assert.equal(loss.defense,0);
+ assert.equal(loss.army,0);assert.equal(loss.defense,0);
  await page.waitForFunction(()=>!document.querySelector('#result').hidden);
  await page.screenshot({path:'artifacts/breach-defeat-mobile.png'});
  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,visible,loss,errors}));

@@ -2,6 +2,10 @@
 
 La home usa `rounds:true`. La taratura di difficoltà e durata è affidata al playtest dell'utente. Non si applica una scadenza gaussiana o una quota obbligatoria di perdite.
 
+## Sconfitta per superamento
+
+La fase `overrun` visualizza una sconfitta già decisa: corsa alle spalle, rotazione, proiettili mirati ai singoli soldati e cadute individuali. Non genera ulteriori ondate o premi, non incrementa il tempo attivo e non consuma le protezioni. Si può mettere in pausa. Il salvataggio della fine partita avviene una sola volta alla conclusione. Test: `src/overrun.test.ts` e `scripts/overrun-check.mjs`.
+
 ## Parametri iniziali
 
 In `src/rounds.ts`, con round n a partire da 1:
