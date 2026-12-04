@@ -89,6 +89,11 @@ export class CombatAudio {
       if(strong)this.hurtAfter=ctx.currentTime+.24;
     }
   }
+  explosion(){
+    const ctx=this.context;if(!ctx||ctx.currentTime<this.impactAfter)return;
+    this.impactAfter=ctx.currentTime+.25;
+    this.play(this.buffers[0],.48,.55,.3);this.tone(28,.32,.13);
+  }
   click() {this.tone(88,.045,.045);}
   warning(){this.chime([60,66],.11);}
   private chime(notes:number[],spacing:number){notes.forEach((note,i)=>this.tone(note,.16,.07,i*spacing));}

@@ -1,9 +1,12 @@
 """Generate original articulated toy soldiers as texture-free glTF 2.0 binaries.
-No external models, textures or third-party geometry are used.
+Bodies are original; weapons use the Kenney Blaster Kit 2.1 (CC0).
 Coordinates: Y up, face and muzzle toward +Z; units approximately metres.
 """
 from pathlib import Path
 import json, math, struct
+import importlib.util
+_spec=importlib.util.spec_from_file_location("blaster_geometry",Path(__file__).with_name("blaster-geometry.py"))
+_blaster=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(_blaster)
 
 OUT = Path(__file__).resolve().parents[1] / 'public' / 'assets' / 'soldiers'
 OUT.mkdir(parents=True, exist_ok=True)
@@ -123,12 +126,12 @@ class GLB:
     def write(self,path):
         while len(self.data)%4:self.data.append(0)
         self.doc['buffers']=[{'byteLength':len(self.data)}]
-        self.doc['extras']={'provenance':'Original procedural polygon mesh, created for Frontline Rush. No third-party assets.','triangles':self.triangles,'rig':'Articulated nodes, not a skinned humanoid skeleton','forward':'+Z'}
+        self.doc['extras']={'provenance':'Original soldier body; Kenney Blaster Kit 2.1 weapon, CC0.','triangles':self.triangles,'rig':'Articulated nodes, not a skinned humanoid skeleton','forward':'+Z'}
         raw=json.dumps(self.doc,separators=(',',':')).encode();raw+=b' '*((-len(raw))%4)
         path.write_bytes(struct.pack('<III',0x46546C67,2,28+len(raw)+len(self.data))+struct.pack('<II',len(raw),0x4E4F534A)+raw+struct.pack('<II',len(self.data),0x004E4942)+self.data)
         return {'file':path.name,'bytes':path.stat().st_size,'triangles':self.triangles,'parts':len(self.doc['meshes']),'animations':[x['name'] for x in self.doc['animations']]}
 
-def create(team):
+def create(team, mode="base"):
     glb=GLB();blue=team=='blue'
     color='1676ED' if blue else 'E24640';dark='2452A0' if blue else 'A62D32';trim='79D5FF' if blue else 'FF9280'
     skin='F0CBA6';skinShade='D7A67D';cream='EFE4CC';vest='66533E';boots='343B43';gun='34444F'
@@ -181,25 +184,17 @@ def create(team):
         arm.tube((side*.37,.87,.18),hand,.085,skin,10)
         arm.ellipsoid(hand,(.105,.095,.105),skinShade,10,6)
         arms.append(glb.part(name,arm,(x,1.12,0)))
-    weapon=Geometry()
-    weapon.box((.20,.94,.40),(.18,.18,.59),gun,.025)
-    weapon.box((.20,.98,.13),(.17,.14,.24),'574B3D',.025)
-    weapon.box((.20,.82,.39),(.11,.22,.13),'26313D',.014)
-    weapon.box((.20,.99,.61),(.21,.17,.28),'59656C',.025)
-    weapon.tube((.20,.99,.66),(.20,.99,.99),.051,'25313C',10)
-    weapon.tube((.20,.99,.91),(.20,.99,1.02),.069,'657781',10)
-    weapon.tube((.20,.99,1.022),(.20,.99,1.025),.044,'17212A',10)
-    weapon.box((.20,1.09,.39),(.07,.07,.28),'1F2C34',.012)
+    weapon=_blaster.load_blaster(Geometry(), {'base':'a','piercing':'e','heavy':'g','rapid':'b','shotgun':'j','sniper':'r','grenade':'l'}[mode])
     weaponNode=glb.part('weapon',weapon,(.2,.94,.4))
     def quat(angle):return [math.sin(angle/2),0,0,math.cos(angle/2)]
     glb.animation('Idle',2,[(0,'translation',lambda t:[0,math.sin(t*math.tau)*.012,0])])
     glb.animation('Run',.65,[(legs[0],'rotation',lambda t:quat(math.sin(t*math.tau)*.6)),(legs[1],'rotation',lambda t:quat(-math.sin(t*math.tau)*.6)),(0,'translation',lambda t:[0,abs(math.sin(t*math.tau))*.035,0])])
     glb.animation('Fire',.18,[(weaponNode,'translation',lambda t:[.2,.94,.4-math.sin(math.pi*t)*.075])])
-    return glb.write(OUT/f'soldier-{team}{"-crowd" if LOW_DETAIL else ""}.glb')
+    return glb.write(OUT/f'soldier-{team}{"-"+mode if mode!="base" else ""}{"-crowd" if LOW_DETAIL else ""}.glb')
 
 if __name__=='__main__':
-    stats=[create('blue'),create('red')]
+    stats=[create('blue',mode) for mode in ('base','piercing','heavy','rapid','shotgun','sniper','grenade')]+[create('red')]
     LOW_DETAIL=True
-    stats.extend([create('blue'),create('red')])
-    (OUT/'manifest.json').write_text(json.dumps({'models':stats,'source':'scripts/generate-soldiers.py','provenance':'Original models created for this project; no third-party geometry or textures.'},indent=2)+'\n')
+    stats.extend([create('blue',mode) for mode in ('base','piercing','heavy','rapid','shotgun','sniper','grenade')]+[create('red')])
+    (OUT/'manifest.json').write_text(json.dumps({'models':stats,'source':'scripts/generate-soldiers.py','provenance':'Original soldier bodies; Kenney Blaster Kit 2.1 weapons (CC0), palette baked to vertex colours.'},indent=2)+'\n')
     print(json.dumps(stats,indent=2))

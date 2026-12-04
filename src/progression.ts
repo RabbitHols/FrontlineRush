@@ -6,7 +6,7 @@ export const PLAYER_SPEED=5.2;
 export const MANEUVER_BACK=2.2;
 export const MANEUVER_FORWARD=3.8;
 export const MANEUVER_SPEED=4.2;
-export const upgradeCost=(tier:number)=>Math.ceil(60*1.34**Math.min(60,Math.max(0,tier)));
+export const upgradeCost=(tier:number)=>Math.ceil(90*1.5**Math.min(60,Math.max(0,tier)));
 export const startingArmy=(tier:number)=>Math.min(ARMY_CAP,12+tier*3);
 export const shotCount=(army:number)=>army>0?Math.min(5,Math.ceil(Math.sqrt(army)/1.6)):0;
 export const bulletDamage=(tier:number,army:number)=>.18*1.18**Math.min(40,tier)*(1+.04*Math.log2(1+army/12));

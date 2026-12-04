@@ -6,16 +6,17 @@ type Rig = { leftLeg: TransformNode; rightLeg: TransformNode; leftArm: Transform
 export class SoldierAssets {
   private blue!: AssetContainer;
   private red!: AssetContainer;
+  private heavy!: AssetContainer;
   private rigs = new WeakMap<TransformNode, Rig>();
   private id = 0;
   constructor(private scene: Scene) {}
   async load() {
-    [this.blue, this.red] = await Promise.all(['blue', 'red'].map(team =>
+    [this.blue, this.red, this.heavy] = await Promise.all(['blue', 'red', 'blue-heavy'].map(team =>
       SceneLoader.LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/soldiers/`, `soldier-${team}.glb`, this.scene)));
   }
-  create(enemy = false) {
+  create(enemy = false, heavy = false) {
     const prefix = `soldier-${this.id++}:`;
-    const entries = (enemy ? this.red : this.blue).instantiateModelsToScene(name => prefix + name, false, {doNotInstantiate: false});
+    const entries = (enemy ? this.red : heavy ? this.heavy : this.blue).instantiateModelsToScene(name => prefix + name, false, {doNotInstantiate: false});
     const root = new TransformNode(enemy ? 'red-soldier' : 'blue-soldier', this.scene);
     for (const node of entries.rootNodes) node.parent = root;
     // Runtime motion uses the game's own clock, which obeys YouTube pause/resume.

@@ -10,6 +10,9 @@ export function steer(game:Game,strategy:Strategy='active'){
   if(obstacle.right.kind==='open'){game.selectLane(1);return;}
  }
  if(strategy==='right'){game.selectLane(1);return;}if(strategy==='left'){game.selectLane(-1);return;}
+ // Defend the crossing before chasing a bonus in the other lane.
+ const threat=game.enemies.filter(e=>!e.dead).sort((a,b)=>a.distance-b.distance)[0];
+ if(threat&&threat.distance-game.playerDistance<15){game.selectLane(threat.lane);return;}
  const gate=game.gates.find(g=>!g.passed);
  if(gate&&gate.distance-game.playerDistance<5){const l=applyGate(game.soldiers,gate.left.op,gate.left.value),r=applyGate(game.soldiers,gate.right.op,gate.right.value);if(l!==r)game.selectLane(l>r?-1:1);return;}
  const target=game.enemies.find(e=>!e.dead&&e.distance>game.playerDistance);if(target)game.selectLane(target.lane);

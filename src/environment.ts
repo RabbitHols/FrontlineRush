@@ -10,7 +10,7 @@ export class CoastalEnvironment {
   private water:ShaderMaterial;
   private levelId=0;
   constructor(private scene:Scene){
-    const surface=MeshBuilder.CreateGround('animated-ocean',{width:220,height:220,subdivisions:128},scene);
+    const surface=MeshBuilder.CreateGround('animated-ocean',{width:1200,height:1200,subdivisions:192},scene);
     surface.position.set(0,-2.36,60);
     this.water=new ShaderMaterial('ocean-shader',scene,{
       vertexSource:oceanVertex,fragmentSource:oceanFragment,

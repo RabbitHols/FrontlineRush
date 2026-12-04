@@ -48,6 +48,6 @@ void main(){
   color=mix(color,vec3(.87,.97,.94),foam*.75);
   float caustic=pow(.5+.5*sin(p.x*3.+sin(p.y*2.+time)*1.8+time*.6),9.);
   color+=vec3(.08,.14,.12)*caustic*shallow*.35;
-  color=mix(color,fogColor,smoothstep(55.,130.,p.y)*.65);
+  color=mix(color,fogColor,smoothstep(55.,115.,length(vWorld.xz-cameraPosition.xz)));
   gl_FragColor=vec4(color,1.);
 }`;

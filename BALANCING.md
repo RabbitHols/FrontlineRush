@@ -4,13 +4,27 @@ Implementazione originale, non una riproduzione degli algoritmi proprietari di C
 
 ## Durata gaussiana della corsa
 
-Ogni corsa estrae una durata obiettivo `D` da una normale troncata a **180–600 secondi**. La normale sottostante ha posizione `μ=421.61658477412243 s` e deviazione standard `σ=75 s`: la posizione leggermente superiore a 420 compensa il troncamento asimmetrico, ottenendo **E[D]=420 s (7 minuti)**. Campionamento Box–Muller con rejection sampling, usando il generatore con seme del Director. Non si tagliano semplicemente i valori fuori intervallo, evitando accumuli artificiali ai due estremi.
+Ogni corsa estrae una durata obiettivo `D` in **180–600 secondi**. Per concentrare le partite intorno a 5:30 mantenendo estremi realmente possibili, si usa una **miscela di due gaussiane troncate**, non una singola normale: con probabilità 98%, `N(328,7755102, 30²)`; con probabilità 2%, `N(390, 120²)`. La seconda componente è simmetrica sui limiti 180/600; la posizione della prima compensa il suo contributo, dando una media complessiva praticamente pari a **330 s (5:30)**. Box–Muller con rejection sampling evita accumuli artificiali ai limiti; un fallback limitato ritorna 330 se una sorgente casuale difettosa non produce campioni validi.
+
+Su 50.000 semi: media 329,983 s; 67,202% tra 300 e 360 s; 94,254% tra 270 e 390 s; 0,066% tra 180 e 210 s e 0,054% tra 570 e 600 s. Sono durate obiettivo, non durate garantite di una partita con errori del giocatore.
 
 La distribuzione gaussiana riguarda le durate tra partite, non la difficoltà istantanea. Per ogni partita `u=clamp(t/D,0,1)`, `r=u²(3−2u)`, `pressione=0.65+0.85r`. Il profilo di precisione, distanza delle eliminazioni e schivata continua a influenzare le ondate. La durata estratta resta stabile durante la corsa: non si sposta continuamente il traguardo in risposta alle azioni del giocatore.
 
-Per rendere effettiva la durata richiesta, il danno da combattimento e dalle sbarre conserva una riserva di `max(4,round(7−3r))` soldati fino a `min(598,max(180,D))`. Non vengono aggiunte truppe invisibili: il danno che intaccherebbe questa riserva viene limitato. Tutte le perdite effettive corrispondono a unità reali e animazioni. **I muri e l’abbandono volontario bypassano la protezione e possono terminare la corsa prima di tre minuti**, come richiesto. Questa è una regolazione intenzionale della sopravvivenza, non una durata emergente dal solo grado di abilità.
+Per rendere effettiva la durata richiesta, il danno dei proiettili nemici conserva una riserva di `max(4,round(7−3r))` soldati fino a `min(598,max(180,D))`. Non vengono aggiunte truppe invisibili: il danno che intaccherebbe questa riserva viene limitato. Tutte le perdite effettive corrispondono a unità reali e animazioni. **I contatti diretti, i nemici lasciati passare oltre la squadra e l’abbandono volontario bypassano la protezione e possono terminare la corsa prima di tre minuti**, come richiesto. Questa è una regolazione intenzionale della sopravvivenza, non una durata emergente dal solo grado di abilità.
 
 Da `max(168,D−12)` scatta uno sbarramento finale annunciato, su entrambe le corsie: preavviso 0.8 s, raffiche ogni 0.25 s, proiettili visibili da 8 danni che percorrono 10 unità prima dell’impatto. I nuovi portali diventano +2/+3 per contenere la rigenerazione. La protezione si esaurisce nella finestra finale; la corsa finisce tramite gli impatti, non tramite una chiamata di morte al raggiungimento del tempo. La pausa congela il tempo della corsa e lo sbarramento. Le statistiche dello sbarramento restano separate dalla misura di precisione dei nemici ordinari.
+
+## Previsione della prossima orda
+
+`forecastSpawn` usa lo stato corrente e gli oggetti già programmati, senza consumare casualità né cambiare durata estratta o nemici esistenti. L’orizzonte è `gap / (5,2 + velocità_nemici)`. Si integra la potenza disponibile in passi di circa 0,25 s, considerando soldati ancora in arrivo, arma acquistata, scadenza dell’arma temporanea e del gigante.
+
+Per i portali nella corsia dell’orda si applica un credito prudente: 55% dei rinforzi raggiungibili, con 1,2 s per unirsi alla squadra, oppure 45% dell’acquisto di un’arma pagabile. Le casse della stessa corsia richiedono un lavoro stimato `HP / (4 × DPS_base)` che sottrae tempo di fuoco utile. Una cassa non apribile prima del passaggio non fornisce aiuti nella previsione. Bonus futuri: affidabilità 40% se ancora chiusi, 70% se già sbloccati. Gli effetti scaduti e gli oggetti lontani o già superati non contribuiscono.
+
+Il budget HP prima dello spawn combina DPS dell’arma, finestra utile di tiro, precisione osservata, avanzamento `t/D`, scostamento dal numero obiettivo di truppe (26→20), perdite medie delle ultime tre ondate, bonus previsti e tempo consumato dalle casse. I rinforzi attesi possono aggiungere corpi all’orda, entro 180. Un gigante di scorta prende il 20% del budget, la fanteria l’80%. I tiratori e la velocità vengono limitati coerentemente; i valori di base non vengono riscritti, ma la successiva regola di resistenza forzata può limitare il danno durante lo scontro.
+
+Per il lanciabombe la capacità è limitata anche dalle vittime massime per granata e dai tempi reali di lancio, volo e riordino delle file: `K = max(4,ceil(A/4)) × min(5,ceil(A/10)) / 1,1`. La stima conservativa usa il 45% di K, il tempo disponibile e il recupero dei posti da parte delle retrovie. La gittata delle granate è 36; ogni esplosione mantiene il proprio gruppo di vittime, senza cancellare un’intera orda per densità.
+
+La prima orda viene ritarata per l’arma scelta prima di iniziare. Tutte le perdite da contatto continuano a consumare esattamente un soldato; rinforzi e bonus entrano solo attraverso la raccolta reale. La previsione non concede vite invisibili agli alleati; i nemici possono ricevere la protezione temporanea descritta nella revisione sotto.
 
 ## Profilo osservato
 
@@ -20,7 +34,7 @@ Per ogni ondata si misurano proiettili sparati e a segno, nemici eliminati, temp
 
 Aggiornamento graduale: `profilo_nuovo = 0.78 × profilo_precedente + 0.22 × misura`. Anche eliminazioni/s, precisione, distanza e probabilità di contatto/colpo ricevuto sono smussate con lo stesso coefficiente. Si aggiorna quando viene avviata una nuova ondata dopo la conclusione della precedente; il primo incontro introduttivo attraversa il primo portale. Il profilo viene salvato a fine corsa e gli avversari già comparsi non vengono riscritti.
 
-## Generazione delle ondate
+## Proposta iniziale delle ondate (prima del budget dinamico)
 
 `A` = truppe correnti dopo il portale, `t` = secondi trascorsi, `k` = eliminazioni/s misurate, `m` = margine casuale intero 4–7.
 
@@ -44,13 +58,13 @@ I quattro ritmi mirano rispettivamente a circa 53% di superstiti (costruzione), 
 
 Dopo le prime due ondate, un sacchetto mescolato contiene due ondate normali, una ravvicinata e una elite. Dopo una ravvicinata o elite viene inserito un recupero obbligatorio. Un piccolo generatore pseudo-casuale con seme rende le simulazioni ripetibili. La partita reale usa un seme nuovo.
 
-Ogni portale ha un additivo e un moltiplicatore, sui lati casuali. L'additivo è `round(12 + 0.28A + casuale[0,5) + aiuto)`, con aiuto `8+round(10×(1−r))` se A<16. Durante lo sbarramento finale i nuovi portali offrono invece +2 e +3. Il moltiplicatore è normalmente ×2, con 14% di probabilità di ×3; dopo cinque portali senza ×3 il successivo lo garantisce. Non si può accumulare sfortuna senza limite. Dopo una corsa inferiore a 40 secondi le prime due ondate del tentativo seguente sono di recupero.
+Ogni portale ha un additivo e un moltiplicatore, sui lati casuali. L'additivo è `round(5 + casuale[0,3) + aiuto)`, con aiuto 3 se A<16. Durante lo sbarramento finale i nuovi portali offrono invece +2 e +3. La fortuna ha probabilità 14%, con garanzia dopo cinque portali ordinari: assegna ×2 solo se A<20, altrimenti +10. Le altre offerte danno +8 oppure rinforzi contro un’arma, con +9 sotto 16 soldati e +7 altrimenti. Non si può accumulare sfortuna senza limite. Dopo una corsa inferiore a 40 secondi le prime due ondate del tentativo seguente sono di recupero.
 
-Portali continui: primo a distanza 8, poi ogni 34 unità, circa 6.54 secondi. Dopo l'incontro introduttivo, ogni portale richiede una nuova ondata; se ci sono ancora nemici, ne attende la conclusione. La nuova ondata viene calcolata in base alla squadra potenziata. Il numero risultante viene limitato a 50; il messaggio mostra i rinforzi effettivi. Gli acquisti di truppe si disabilitano raggiunte 50 truppe iniziali, senza spendere monete inutilmente.
+Portali continui: primo a distanza 8, poi ogni 34 unità, circa 6.54 secondi. Il ricambio aspetta la conclusione della formazione in campo e rispetta le finestre di recupero descritte sotto. La nuova ondata viene calcolata in base alla squadra potenziata. Il numero risultante viene limitato a 50; il messaggio mostra i rinforzi effettivi. Gli acquisti di truppe si disabilitano raggiunte 50 truppe iniziali, senza spendere monete inutilmente.
 
 ## Combattimento ed economia
 
-Colpo nemico normale: 1 truppa; contatto di fanteria: 1 truppa. Un contatto con un gigante infligge più perdite, animate individualmente. I proiettili rossi viaggiano a 18 unità/s verso la squadra, con mira fissata allo sparo nella propria corsia: non inseguono il giocatore nell’altra corsia. La collisione attraversa l'intero tratto del frame per non saltare la squadra. Un tiratore può essere eliminato prima del colpo (preavviso minimo iniziale 0.6 s).
+Colpo nemico normale: 1 truppa; contatto di fanteria: 1 truppa. Anche un contatto con un gigante elimina esattamente una truppa. Ogni contatto bypassa la riserva di sopravvivenza, rimuove un soldato reale con la sua animazione e consuma il nemico, senza danni ripetuti. I proiettili rossi viaggiano a 18 unità/s verso la squadra, con mira fissata allo sparo nella propria corsia: non inseguono il giocatore nell’altra corsia. La collisione attraversa l'intero tratto del frame per non saltare la squadra. Un tiratore può essere eliminato prima del colpo (preavviso minimo iniziale 0.6 s).
 
 Rimangono i costi `ceil(60×1.34^tier)`, truppe iniziali `min(50,12+3×tier)`, raffiche ogni 0.22 s e danno base per soldato `0.18×1.18^min(40,tier)×(1+0.04log2(1+A/12))`. La manovra è limitata a offset [−2.2,+3.8] e velocità 4.2, con avanzamento automatico 5.2: anche arretrando si percorre almeno 1 unità/s.
 
@@ -62,9 +76,9 @@ Il centro di ogni formazione resta nella corsia assegnata (x = ±2.35); tutti i 
 
 I rinforzi partono circa 20 unità dietro il fronte alle dimensioni finali, con ingressi scaglionati entro 0.65 s. Recuperano a 18 unità/s, rallentando a 8 negli ultimi 8 metri fino al posto assegnato. Il movimento si ferma in pausa. Le raffiche visive partono da soldati già schierati; i rinforzi raggiungono il proprio posto senza comparire all’improvviso.
 
-Il primo gigante è programmato tra l’ondata 4 e 6; i successivi a distanza di 4–6 ondate, rinviando una comparsa prevista durante il recupero. Non si aggiunge alla fanteria: è l’unico avversario della propria ondata. Velocità `1.55+min(0.65,t/300)`, scala 2.6 contro 0.8 della fanteria, esposizione `Tg=36/(5.2+v)`.
+Il primo gigante è programmato tra l’ondata 4 e 6; i successivi a distanza di 4–6 ondate, rinviando una comparsa prevista durante il recupero. Può essere solo oppure accompagnato da fanteria, secondo la regola delle orde miste descritta sotto. Velocità `1.55+min(0.65,t/300)`, scala 2.6 contro 0.8 della fanteria, esposizione `Tg=36/(5.2+v)`.
 
-Vita `max(8, DPS × Tg × clamp(precisione+0.18,0.4,0.92) × pressione × sqrt(1+0.45log2(1+A/80)))`. La pressione include il fattore temporale `0.65+0.85r`, oltre a 0.88 / 1.02 / 1.12 per costruzione / ravvicinato / assalto, moltiplicata per `1+min(0.3,t/1200)`. Danno da contatto `max(2,round(A−clamp(superstiti_obiettivo,1,0.8A)))`. La barra mostra la frazione di vita effettiva; il gigante non cambia statistiche a metà scontro. La misura di un gigante non modifica il tasso di eliminazione della fanteria. Dopo di lui segue un recupero.
+Vita `max(8, DPS × Tg × clamp(precisione+0.18,0.4,0.92) × pressione × sqrt(1+0.45log2(1+A/80)))`. La pressione include il fattore temporale `0.65+0.85r`, oltre a 0.88 / 1.02 / 1.12 per costruzione / ravvicinato / assalto, moltiplicata per `1+min(0.3,t/1200)`. Danno da contatto: una truppa, anche per il gigante. La barra mostra la frazione di vita effettiva; il gigante non cambia statistiche a metà scontro. La misura di un gigante non modifica il tasso di eliminazione della fanteria. Dopo di lui segue un recupero.
 
 ## Limite di 50 e pressione visibile
 
@@ -74,7 +88,7 @@ Il massimo attivo di 50 è esplicito, non una sottrazione nascosta al contatore.
 
 L’ultima revisione sostituisce la regola di un proiettile per soldato con `P=min(5,ceil(sqrt(A)/1.6))` traccianti. Ogni tracciante infligge `danno_base × A/P`, mantenendo `DPS = A × danno_base / 0.22`. I colpi hanno nucleo, scia luminosa e lampo alla bocca dell’arma. Le collisioni considerano la corsia e il primo ostacolo/nemico incontrato; i muri interrompono i colpi. La precisione viene misurata sui traccianti effettivi.
 
-La prima riga di ostacoli è a distanza 24, le successive ogni 34 unità, tra i portali. Il costo delle sbarre è `clamp(round(2+0.08A+abilità),2,8)`, fissato alla generazione. Ogni terza riga e ulteriori estrazioni casuali presentano muro/sbarre, rendendo necessario il sacrificio indicato. Le altre offrono muro/open o sbarre/open; mai due muri. Scegliere un muro termina la corsa con perdite visibili. Superare le sbarre causa il danno indicato, limitato dalle truppe rimaste e dalla riserva di sopravvivenza, e fa cadere le traverse. Il muro rimane invalicabile lateralmente fino al passaggio della coda della squadra. Le formazioni nemiche vengono indirizzate nella corsia senza muro davanti al loro punto di comparsa.
+Muri e sbarre non vengono più generati. Le casse ordinarie partono dalla distanza 26, con intervalli di 60 unità, e hanno 50 HP. Ogni impatto sottrae `max(1,ceil(danno × 4))`; granate e raffiche rispettano la corsia. A zero HP la cassa si raccoglie attraversandola e assegna +5 truppe oppure il bonus pesante da 8 secondi. Mancarla non infligge danni.
 
 ## Verifica riproducibile
 
@@ -90,12 +104,78 @@ La prima riga di ostacoli è a distanza 24, le successive ogni 34 unità, tra i 
 
 Tutte le 120 corse terminano in combattimento e non superano 50 soldati. Le durate simili fra strategie sono conseguenza voluta della protezione e dello sbarramento finale; le prestazioni modificano lo svolgimento degli scontri. Il campione di 40 semi non copre necessariamente gli estremi 180/600, verificati separatamente. Report completo: `artifacts/endless-balance.json`, con durata obiettivo ed effettiva per ogni corsa. `scripts/pacing-check.mjs` verifica nel browser l’assalto finale, la pausa e l’attesa delle animazioni prima dei risultati.
 
-## Presenza continua dei nemici
+## Flusso di nemici e pause ai power-up
 
-La distanza di comparsa tiene il nuovo gruppo nell’inquadratura e sotto il limite di rendering di 65 unità: fanteria a 34–38 unità, gigante a 36. La distanza entra nel calcolo dell’esposizione e della salute, per mantenere coerente il bilanciamento. Il margine di 0.35 secondi lascia spazio a brevi pause tra gruppi e resta sotto il massimo di un secondo richiesto. Sono verificati ricambio senza portali, partite con potenza elevata, pausa, formazione e quantità di entità. `scripts/continuous-enemies-check.mjs` controlla anche la proiezione dei nemici nell’inquadratura mobile: massimo intervallo senza bersagli proiettati 0.35 s, 11 ondate nella prova di 30 s. Screenshot: `artifacts/continuous-enemies-mobile.png`.
+La fanteria moltiplica la quantità base N per 2,4 in recupero, 3,2 negli assalti normali e 3,8 negli assalti elite, con limite 24–180. La salute individuale diventa max(0,22, H × 0,72 / (N_finale/N)); i tiratori restano al massimo 8. L’introduzione schiera 30–120 nemici da 0,55 HP. Il totale di HP della fanteria scende, mentre il numero di bersagli e il flusso visivo aumentano. I giganti mantengono le proprie regole.
+
+La formazione usa 5 colonne, distanza laterale 0,68 e righe distanti 0,75. La scala resta 0,8, come gli alleati; fino a 180 nemici occupano 36 file. Gli offset delle file restano stabili durante la corsa; non viene applicata alcuna oscillazione laterale. Fuori dai recuperi, il ricambio avviene dopo 0,35 secondi senza nemici. Ogni portale pari successivo al primo impedisce nuovi ingressi negli ultimi 12 metri e per 2,2 secondi dopo il passaggio. I nemici già presenti non vengono cancellati. I timer rispettano la pausa; la finestra finale mantiene la propria pressione.
+
+Verifica: 57 test, browser con 120 nemici visibili, 21 run economiche (premi 151–275 monete per i semi provati). In due simulazioni da 90 secondi le pause effettive oltre un secondo sono comprese tra 1,32 e 4,78 secondi. `scripts/stream-check.mjs` verifica folla e ripresa dopo il power-up.
 
 ## Scelte di equipaggiamento
 
 I portali non fortunati successivi al primo, salvo uno ogni tre e la finestra finale, offrono +`round(10+0.16A)` soldati oppure un’arma temporanea al costo di `clamp(round(0.12A),3,7)` soldati. Il costo è una decisione volontaria: bypassa la riserva di sopravvivenza, ma l’offerta viene rifiutata se lascerebbe zero unità. Effetti da 20 secondi: perforanti su tre bersagli distinti con attenuazione 0.75 per passaggio, oppure danno ×2 su un bersaglio. Il Director continua a misurare la prestazione, senza aggiungere il moltiplicatore dell’arma al DPS nominale della generazione: il vantaggio non viene immediatamente annullato da un raddoppio automatico della vita nemica. La precisione conta al massimo un successo per proiettile anche quando attraversa più nemici.
 
 `src/gate-tradeoffs.test.ts` verifica generazione delle alternative, pagamenti, casi senza abbastanza soldati, sostituzione/scadenza, pausa, danni reali, penetrazione e muri. `scripts/gate-tradeoffs-check.mjs` verifica su mobile schede, acquisto, indicatore attivo e rifiuto del costo non pagabile.
+
+## Economia e armi per run
+
+La ricompensa non cresce più di 2–6 monete per nemico: i nemici generano punti (1 normale, 5 gigante), convertiti alla fine tramite `runReward` in `src/economy.ts`. Il tempo usa il clock di gioco e non avanza in pausa. Il tetto asintotico è 30 monete/minuto; la componente combattimento usa rendimenti decrescenti, mantenendo differenze tra prestazioni senza premiare la sola densità delle ondate. Il saldo già salvato non viene ridotto.
+
+Prezzi run: rapido 35, pompa 45, perforante 60, cecchino 65, pesante 80; base gratis. Prezzi permanenti: 90, 135, 203, 304, 456… Le simulazioni esistenti mantengono il direttore di durata: gli acquisti cambiano gli scontri, non eliminano la regola del finale.
+
+## Salute collettiva e riordino
+
+La fanteria usa `EnemyFormation.hp`, inizialmente N × HP_unità. Dopo il danno, i soldati visibili sono ceil(HP_gruppo / HP_unità); vengono rimossi per distanza di fila, dal fronte al fondo. I danni delle esplosioni sono aggregati per formazione prima di applicare le perdite. Le animazioni di volo usano i soldati rimossi dal fronte, con traiettorie indipendenti. Il riordino interpola gli offset con 1−exp(−10dt), senza teletrasportare i superstiti. I contatti riducono anche la salute residua del gruppo, senza assegnare ricompense per i nemici che hanno raggiunto la squadra.
+
+Verifiche: `src/enemy-formation-health.test.ts` copre scala, danni nelle retrovie, perdite frontali, esplosioni e pausa; `scripts/enemy-formation-check.mjs` verifica il rendering e il riordino.
+
+Il riordino assegna ogni posto libero al superstite più vicino, penalizzando lo spostamento laterale (peso 4) per conservare le colonne. Il movimento è interpolato e limitato a 4 unità/s in orizzontale e 5 in profondità; prima si completa l’allineamento orizzontale. La squadra alleata ha ora al massimo cinque colonne, come i nemici.
+
+
+## Orde miste e gigante alleato
+
+Ogni quarta ondata propone fino a 180 fanti e un gigante; altre ondate di giganti con indice pari propongono 90 fanti di scorta. Quantità, HP e tiratori vengono poi ridotti dal budget dinamico. La salute del gigante resta separata dalla formazione. Le posizioni iniziali delle orde maggiori sono arretrate a 52 unità, lasciando tempo per il bonus.
+
+Una cassa gigante può comparire a 12 unità prima di un’orda maggiore, nella corsia dell’attacco, solo dopo 180 secondi di gioco e almeno 180 secondi dopo la precedente raccolta (o comparsa, se mancata). Finché esiste una cassa gigante non raccolta non se ne aggiunge un’altra. La pausa congela questo clock e una nuova corsa ripristina il minimo iniziale. Sbloccarla e attraversarla attiva per 20 secondi un alleato ingrandito con mitraglione: una raffica aggiuntiva ogni 0,08 secondi, danno `danno_base × A × 0,6`, gittata 48. Il timer si ferma in pausa e si azzera a nuova corsa. Il bonus trasforma uno dei soldati visibili senza superare 50.
+
+Un nemico nell’altra corsia oltre `distanza_giocatore − 1` causa la sconfitta immediata. Di conseguenza la distribuzione 3–10 minuti rimane l’obiettivo del Director per il combattimento, non una durata minima garantita per chi subisce contatti o lascia passare le orde. Le simulazioni storiche sopra precedono questa regola.
+
+Verifica di questa revisione: 67 test automatici, build Pages e `scripts/shoot-powerup-check.mjs` nel browser (cassa, contatore, orda mista, gigante temporaneo e sconfitta per superamento).
+
+
+## Salve sfalsate e controllo della crescita
+
+Il lanciabombe emette `min(5,ceil(A/10))` proiettili per salva, separati da 0,12–0,165 secondi. Il budget totale è `danno_base × A × 6`, diviso fra i proiettili. Per ogni formazione investita si applica il massimo danno attenuato nel raggio, una sola volta, limitato a `HP_unità × max(4,ceil(A/4))`: la densità della folla non moltiplica più il danno. Ogni impatto conserva origine e vittime proprie per l’animazione di volo individuale. I giganti nemici mantengono HP individuali.
+
+Le armi ordinarie distribuiscono le partenze entro l’intervallo della salva con variazione deterministica; il danno totale delle raffiche resta invariato. Lampi e proiettili partono insieme, l’audio resta un evento per salva. I colpi in attesa non sono visibili né collidono; pausa e reset li congelano o cancellano. La morte del tiratore e il cambio corsia annullano il lancio pendente.
+
+Portali distanziati di 42 unità, casse di 60; eliminati i ×3 ripetuti e i ×2 per squadre già grandi. Il limite di 50 resta invariato. `scripts/growth-check.ts` confronta 6 semi per ciascuna delle due armi (base/lanciabombe), controllando media delle truppe, picchi e tempo sopra 40 nei primi 180 secondi. Il bot privilegia nemici in avvicinamento e rinforzi; non rappresenta una misura di difficoltà su giocatori reali.
+
+Confronto sugli stessi semi e bot, primi 180 secondi: arma base da 47,1 a 16,3 soldati medi, tempo con almeno 40 soldati da 97,9% a 5,5%; lanciabombe da 46,5 a 10,6 soldati medi. La squadra può ancora raggiungere 50 in alcune corse. Nessun gigante alleato nei primi 180 secondi. Questi risultati misurano il comportamento del bot e non garantiscono la stessa distribuzione per un giocatore.
+
+Revisione contatti: `src/contact-loss.test.ts` verifica cinque perdite individuali per cinque nemici, nessuna duplicazione, morte dell’ultimo alleato anche prima di tre minuti, pausa e contatto con giganti. Le simulazioni di crescita precedenti sono anteriori alla rimozione della protezione sugli urti.
+
+
+Verifica corrente dello spawn: 82 test, inclusi previsione dei portali, casse non apribili, bonus in scadenza, perdite recenti, limiti delle granate e invariabilità dei nemici già in scena. Su due semi, tutte le sette armi seguono il tempo estratto entro −8,6/+0,1 secondi (14 corse complete, bot difesa/rinforzi). I due obiettivi sono 304,3 s e 554,7 s; questi semi verificano integrazione e armi, non stimano le frequenze della popolazione. La distribuzione viene verificata separatamente sui 50.000 campioni. Dati locali in `artifacts/dynamic-spawn-duration.json`, riproducibili con `scripts/run-duration-check.ts`.
+
+
+## Revisione: quota deliberata di contatti
+
+Il ritmo temporale usa periodi di 42 secondi dopo 14 secondi introduttivi: `intensità=(1−cos(2πfase))/2`, numero obiettivo della squadra `round(40−18×intensità)`. Le opportunità di resistenza forzata iniziano dopo 22 secondi, nelle fasi crescenti di pressione; dopo ogni assegnazione il cooldown estratto è 28–36 secondi. Quota `min(N,12,max(4,round(A×0,25)),A−12)`, solo con A≥18, fanteria e fuori dal finale.
+
+In `damageFormation`, la salute condivisa non può scendere sotto `quota_residua × HP_unità`. Non si resuscitano nemici: il limite riguarda solo quelli ancora vivi e viene ridotto se A scende, per mantenere un margine di 12 alleati. Al contatto la quota si consuma di uno; la perdita alleata resta esattamente uno e non usa la protezione contro i proiettili. Nel finale la protezione nemica viene disabilitata. È una manipolazione esplicita del combattimento, richiesta per alternare crescita e perdite, e sostituisce la precedente promessa di nessun intervento sui nemici vivi.
+
+Gli sbarramenti contro squadre ≥45 continuano solo nelle fasi di pressione e si fermano quando una quota di contatti è attiva. Le casse e i portali già presenti restano necessari per recuperare truppe. La gittata visiva dei traccianti passa a 160; il danno oltre la gittata efficace cala quadraticamente fino a un minimo del 20%. Il modello dello spawn conserva un margine prudente sulla potenza lontana.
+
+Verifica sui due semi e sette armi: 14 corse, 8–22 oscillazioni complete (calo ≥6 seguito da recupero ≥6), 177–377 perdite reali nel corso della run, squadra che nei tratti centrali scende fino a 25–36 e può risalire a 50. Scarto dalla durata estratta −8,4/+0,1 secondi. La distribuzione della durata estratta resta quella già descritta; questi due semi misurano il comportamento delle armi e del ciclo perdite/recupero, non la frequenza dei casi rari.
+
+## Incursioni dal cielo con perdite controllate
+
+Il Director inserisce incursori usando i soldati rossi esistenti: caduta accelerata da altezza 12 in 0,85 s, partenze distribuite su 0,7 s, atterraggio a 5–6,6 unità dalla squadra e corsa finale. Sono al massimo cinque per fila; inseguono lo spostamento laterale della squadra. Cerchi rossi indicano gli atterraggi e ciascun contatto produce una perdita e un effetto individuale.
+
+Con A soldati al momento dell'annuncio, la quota intera viene estratta uniformemente fra `ceil(0,30×A)` e `floor(0,50×A)`. L'incursione richiede A≥20, quindi lascia almeno dieci alleati. È un intervento deliberato: questi nemici sono esclusi dai bersagli dei proiettili, raggiungono il contatto anche se si cambia corsia e non assegnano monete. Non viene sottratta una percentuale invisibile al momento dello spawn.
+
+Prima opportunità dopo 38–56 secondi; dopo la conclusione, attesa casuale di 48–74 secondi, prolungata finché non esiste una finestra sicura. Richiede assenza di nemici ordinari e proiettili ostili, nessun portale o cassa nei prossimi 4,5 secondi di marcia, nessuna pausa di recupero attiva e almeno 45 secondi prima della durata obiettivo. Durante l'incursione non si generano orde o sbarramenti aggiuntivi; dopo ci sono tre secondi di recupero e almeno quindici secondi prima di una nuova quota protetta di contatti. Il tempo obiettivo e la sua distribuzione non vengono ricalcolati. Pausa e reset riguardano anche la caduta.
+
+Verifica: 90 test automatici, build Pages. In 14 corse con tutte le sette armi e gli stessi due semi: 69 incursioni complete, tutte con perdita effettiva uguale alla quota e fra 30% e 50%; nessuna letale, 3–7 incursioni per run, 9–28 oscillazioni complete di perdita/recupero. Scarto dalla durata obiettivo −7,9/+0,1 secondi. Questi sono controlli di integrazione su un bot, non una garanzia sulla durata di giocatori umani. Dati: `artifacts/sky-raid-duration.json`; riproduzione `node --import tsx scripts/run-duration-check.ts artifacts/sky-raid-duration.json 2 all`.

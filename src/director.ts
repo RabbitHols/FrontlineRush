@@ -25,15 +25,14 @@ export class Director {
     const pacing=this.pacing(seconds);
     if(pacing.finale)return {left:{op:'+',value:2},right:{op:'+',value:3},lucky:false};
     const lucky=this.sinceLucky>=5||this.random()<.14;this.sinceLucky=lucky?0:this.sinceLucky+1;
-    const aid=army<16?8+pacing.aid:0;
-    const add={op:'+',value:Math.round(12+army*.28+this.random()*5+aid)};
-    const mult:GateChoice={op:'×',value:lucky?3:2};
-    // Keep an introductory reinforcement gate and guaranteed lucky rolls.
-    // Two out of every three later non-lucky offers trade troops for a weapon.
+    const aid=army<16?3:0;
+    const add={op:'+',value:Math.round(5+this.random()*3+aid)};
+    // Multipliers are a recovery reward for small squads, never a routine jump to the cap.
+    const mult:GateChoice=lucky&&army<20?{op:'×',value:2}:{op:'+',value:lucky?10:8};
     if(index>0&&index%3!==0&&!lucky){
       const weapon=index%2?'piercing':'heavy';
       const trade:GateChoice={op:'−',value:clamp(Math.round(army*.12),3,7),weapon};
-      const recruits:GateChoice={op:'+',value:Math.round(10+army*.16)};
+      const recruits:GateChoice={op:'+',value:army<16?9:7};
       return this.random()<.5?{left:trade,right:recruits,lucky:false}:{left:recruits,right:trade,lucky:false};
     }
     return this.random()<.5?{left:mult,right:add,lucky}:{left:add,right:mult,lucky};
@@ -65,9 +64,14 @@ export class Director {
       const expectedAccuracy=clamp(p.accuracy+.18,.4,.92);
       const pressure=(pace==='surge'?1.12:pace==='close'?1.02:.88)*(1+Math.min(.3,seconds/1200));
       const giantHp=Math.max(8,squadDps(power,army)*giantExposure*expectedAccuracy*pressure*Math.sqrt(growthPressure)*pacing.pressure);
-      return {lane,kind:'giant',index,pace,count:1,shooters:0,hp:giantHp,speed:giantSpeed,gap:giantGap,fireInterval,scale:2.6,contactDamage:Math.max(2,Math.round(army-clamp(targetSurvivors,1,army*.8))),targetSurvivors,predictedKills:1,exposure:giantExposure,skill:p.skill};
+      return {lane,kind:'giant',index,pace,count:1,shooters:0,hp:giantHp,speed:giantSpeed,gap:giantGap,fireInterval,scale:2.6,contactDamage:1,targetSurvivors,predictedKills:1,exposure:giantExposure,skill:p.skill};
     }
-    return {lane,kind:'formation',scale:.8,contactDamage:1,index,pace,count,shooters,hp,speed,gap,fireInterval,targetSurvivors,predictedKills,exposure,skill:p.skill};
+    // More bodies, less health per body: the wave is a dense stream, not a row of tanks.
+    const density=pace==='relief'?2.4:pace==='surge'?3.8:3.2;
+    const streamCount=clamp(Math.round(count*density),24,180);
+    const streamHp=Math.max(.22,hp*.72/(streamCount/count));
+    const streamShooters=Math.min(8,Math.max(1,Math.round(shooters*.65)));
+    return {lane,kind:'formation',scale:.8,contactDamage:1,index,pace,count:streamCount,shooters:streamShooters,hp:streamHp,speed,gap,fireInterval,targetSurvivors,predictedKills:Math.min(streamCount,.65*theoretical/streamHp+.35*p.killRate*exposure),exposure,skill:p.skill};
   }
   observe(sample:{shots:number;hits:number;kills:number;seconds:number;distance:number;spawned:number;contacts:number;enemyShots:number;enemyHits:number},giant=false){
     if(sample.seconds<.2||sample.spawned===0)return;

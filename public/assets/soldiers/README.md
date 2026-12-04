@@ -1,16 +1,10 @@
-# Frontline Rush — original soldier models
+# Frontline Rush soldier models
 
-Two original polygonal 3D assets, generated specifically for this project:
+Original articulated soldier bodies with Kenney Blaster Kit 2.1 weapons (CC0).
+See Kenney-LICENSE.txt. Source: https://kenney.nl/assets/blaster-kit
 
-- `soldier-blue.glb`: friendly unit.
-- `soldier-red.glb`: enemy unit.
+Blue soldiers have base (blaster-a), piercing (blaster-e), heavy (blaster-g), rapid (blaster-b), shotgun (blaster-j), sniper (blaster-r), and grenade launcher (blaster-l) variants. Red soldiers use blaster-a. Each has a reduced-detail crowd variant. Exact sizes and triangle counts are recorded in manifest.json.
 
-Each GLB is 260,872 bytes, with 6,976 triangles and seven articulated mesh parts. Vertex colors are embedded; no external textures or resources are required. The model faces +Z, uses Y as the up axis, and is approximately 2 units tall. Articulation uses a glTF node hierarchy rather than a weighted humanoid skeleton.
+Palette textures are baked into linear vertex colours, so the generated GLBs require no external textures. Models face +Z, use Y up, and include Idle, Run and Fire clips. The crowd renderer shares geometry and animates instances with the game clock.
 
-Animation clips included: `Idle`, `Run`, and `Fire`. The in-game renderer instances the geometry and drives those articulated parts using its paused/resumed game clock. The GLB clips remain available when importing into other tools.
-
-Rebuild deterministically with `npm run assets` (Python 3, no external Python packages). The editable source is `scripts/generate-soldiers.py`.
-
-Provenance: original programmatically modeled geometry, based on the general proportions and visual direction supplied by the user. No Top War model, texture, animation, or other third-party asset is included.
-
-Research reference: Quaternius' Toon Shooter Game Kit was considered as an alternative and its CC0 license was verified at https://quaternius.com/packs/toonshootergamekit.html. Its assets are not included in this project, and its license is not applied to these original files.
+Rebuild with Python 3: `python3 scripts/generate-soldiers.py`. No Python packages are needed. Source assets and their original license are retained in resources/kenney-blaster-kit; scripts/blaster-geometry.py imports their geometry and palette.

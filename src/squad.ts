@@ -1,9 +1,10 @@
-import { AssetContainer, Matrix, Mesh, Scene, SceneLoader, ShaderMaterial, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
+import { AssetContainer, Color3, Matrix, Mesh, Scene, SceneLoader, ShaderMaterial, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/instancesVertex';
 import '@babylonjs/loaders/glTF';
+import {WEAPON_MODES,type WeaponMode} from './weapons';
 
-export type CrowdUnit={id:number;x:number;z:number;scale:number;joining?:boolean;heading?:number};
+export type CrowdUnit={id:number;x:number;z:number;scale:number;y?:number;hurt?:number;roll?:number;joining?:boolean;heading?:number};
 type Casualty=CrowdUnit&{age:number;delay:number};
 /** One GPU instance per troop; LOD changes detail, never the number of soldiers. */
 export class Squad {
@@ -12,6 +13,7 @@ export class Squad {
   readonly casualties:Casualty[]=[];
   meshes:Mesh[]=[];
   removed=0;
+  weapon:WeaponMode|undefined;
   private capacity=0;
   private matrices=new Float32Array(0);
   private states=new Float32Array(0);
@@ -32,15 +34,16 @@ export class Squad {
           vNormal=normalize(mat3(finalWorld)*n);vColor=color.rgb;vHurt=troopState.y;
           gl_Position=viewProjection*finalWorld*vec4(p,1.);
         }`,
-      fragmentSource:`precision highp float;varying vec3 vNormal;varying vec3 vColor;varying float vHurt;
+      fragmentSource:`precision highp float;uniform vec3 hurtColor;varying vec3 vNormal;varying vec3 vColor;varying float vHurt;
         void main(){vec3 n=normalize(vNormal);float light=.65+.65*max(0.,dot(n,normalize(vec3(.6,1.,-.6))));
           vec3 c=pow(max(vColor*light,vec3(0.)),vec3(1./2.2));
-          if(vHurt>0.)c=mix(c,vHurt<.22?vec3(1.,.95,.8):vec3(1.,.12,.06),.85);
+          if(vHurt>0.)c=mix(c,vHurt<.22?vec3(1.,.95,.8):hurtColor,.85);
           gl_FragColor=vec4(c,1.);
         }`,
-    },{attributes:['position','normal','color','troopState'],uniforms:['world','viewProjection','time','running']});
+    },{attributes:['position','normal','color','troopState'],uniforms:['world','viewProjection','time','running','hurtColor']});
+    this.material.setColor3('hurtColor',new Color3(1,.12,.06));
     this.material.backFaceCulling=false;
-    this.ready=Promise.all([team,team+'-crowd'].map(async name=>{
+    this.ready=Promise.all((team==='blue'?['blue','blue-crowd',...WEAPON_MODES.flatMap(mode=>['blue-'+mode,'blue-'+mode+'-crowd'])]:['red','red-crowd']).map(async name=>{
       const container=await SceneLoader.LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/soldiers/`,`soldier-${name}.glb`,scene);
       const mesh=this.bake(container,scene,name);mesh.parent=parent;mesh.material=this.material;mesh.alwaysSelectAsActiveMesh=true;mesh.isPickable=false;mesh.setEnabled(false);container.dispose();return mesh;
     })).then(meshes=>{this.meshes=meshes;});
@@ -59,7 +62,7 @@ export class Squad {
   }
   get count(){return this.units.length;}
   get pendingLosses(){return this.casualties.length;}
-  reset(){this.units=[];this.casualties.length=0;this.removed=0;}
+  reset(){this.units=[];this.casualties.length=0;this.removed=0;this.weapon=undefined;}
   fall(units:CrowdUnit[]){
     for(const unit of units){this.casualties.push({...unit,age:0,delay:Math.min(.36,this.casualties.length*.055)});this.removed++;}
   }
@@ -69,17 +72,17 @@ export class Squad {
     for(let i=this.casualties.length-1;i>=0;i--){this.casualties[i].age+=dt;if(this.casualties[i].age>this.casualties[i].delay+.48)this.casualties.splice(i,1);}
     const total=this.count+this.casualties.length;
     if(total>this.capacity){this.capacity=Math.max(total,Math.ceil(this.capacity*1.5),32);this.matrices=new Float32Array(this.capacity*16);this.states=new Float32Array(this.capacity*2);for(const mesh of this.meshes){mesh.thinInstanceSetBuffer('matrix',this.matrices,16,false);mesh.thinInstanceSetBuffer('troopState',this.states,2,false);}}
-    for(let i=0;i<this.count;i++)this.write(i,this.units[i],0,0,heading,time);
+    for(let i=0;i<this.count;i++)this.write(i,this.units[i],0,this.units[i].hurt??0,heading,time);
     for(let i=0;i<this.casualties.length;i++){const u=this.casualties[i],age=Math.max(0,u.age-u.delay),t=Math.min(1,age/.48);this.write(this.count+i,u,t,age>0?t+.001:0,heading,time);}
-    const lod=this.count>120?1:0;
+    const lod=(this.count>120?1:0)+(this.meshes.length>2?(this.weapon?2+WEAPON_MODES.indexOf(this.weapon)*2:0):0);
     this.meshes.forEach((mesh,i)=>{mesh.setEnabled(i===lod&&total>0);mesh.thinInstanceCount=total;if(i===lod&&total){mesh.thinInstanceBufferUpdated('matrix');mesh.thinInstanceBufferUpdated('troopState');}});
     this.material.setFloat('time',time);this.material.setFloat('running',running?1:0);
   }
   private write(i:number,u:CrowdUnit,death:number,hurt:number,heading:number,time:number){
     heading+=u.heading??0;
-    const offset=i*16,s=u.scale*(1-death*death),a=death*1.4,c=Math.cos(a)*s,sn=Math.sin(a)*s;
+    const offset=i*16,s=u.scale*(1-death*death),a=death*1.4+(u.roll??0),c=Math.cos(a)*s,sn=Math.sin(a)*s;
     // A visible upward kick, sideways fall and shrink for each casualty.
-    const m=this.matrices,cy=Math.cos(heading),sy=Math.sin(heading);m.fill(0,offset,offset+16);m[offset]=cy*c;m[offset+1]=sn;m[offset+2]=-sy*c;m[offset+4]=-cy*sn;m[offset+5]=c;m[offset+6]=sy*sn;m[offset+8]=sy*s;m[offset+10]=cy*s;m[offset+12]=u.x;m[offset+13]=Math.sin(death*Math.PI)*.65;m[offset+14]=u.z;m[offset+15]=1;
+    const m=this.matrices,cy=Math.cos(heading),sy=Math.sin(heading);m.fill(0,offset,offset+16);m[offset]=cy*c;m[offset+1]=sn;m[offset+2]=-sy*c;m[offset+4]=-cy*sn;m[offset+5]=c;m[offset+6]=sy*sn;m[offset+8]=sy*s;m[offset+10]=cy*s;m[offset+12]=u.x;m[offset+13]=(u.y??0)+Math.sin(death*Math.PI)*.65;m[offset+14]=u.z;m[offset+15]=1;
     this.states[i*2]=u.id*1.9+(u.joining?time*8:0);this.states[i*2+1]=hurt;
   }
 }

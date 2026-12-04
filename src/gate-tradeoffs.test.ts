@@ -9,7 +9,7 @@ function cross(g:Game,choice:GateChoice){g.x=g.targetX=LANE_X;g.gates=[{id:0,dis
 test('tradeoff portals offer one real sacrifice and one positive reinforcement choice',()=>{
  const d=new Director(31);let piercing=0,heavy=0;
  for(let i=0;i<100;i++){const gate=d.gate(30,60),offers=[gate.left,gate.right],trade=offers.find(c=>c.weapon);if(!trade)continue;
-  assert.ok(trade.value>=3&&trade.value<=7);assert.equal(trade.op,'−');assert.equal(offers.filter(c=>c.weapon).length,1);assert.ok(offers.some(c=>c.op==='+'&&c.value>=10));if(trade.weapon==='piercing')piercing++;else heavy++;
+  assert.ok(trade.value>=3&&trade.value<=7);assert.equal(trade.op,'−');assert.equal(offers.filter(c=>c.weapon).length,1);assert.ok(offers.some(c=>c.op==='+'&&c.value===7));if(trade.weapon==='piercing')piercing++;else heavy++;
  }assert.ok(piercing>15&&heavy>15);
 });
 test('weapon purchases charge exact visible casualties even below the survival reserve',()=>{
@@ -42,4 +42,15 @@ test('heavy ammunition doubles actual volley damage, not just its label',()=>{
  const g=setup();g.weapon='heavy';g.weaponUntil=20;g.shotTimer=0;g.update(.01);
  const normal=bulletDamage(0,12)*12;assert.ok(Math.abs(g.bullets.reduce((sum,b)=>sum+b.damage,0)-normal*2)<1e-8);
  assert.ok(g.bullets.every(b=>b.remainingHits===1));g.bullets=[];g.elapsed=20;g.shotTimer=0;g.update(.01);assert.ok(Math.abs(g.bullets.reduce((sum,b)=>sum+b.damage,0)-normal)<1e-8);
+});
+
+test('large squads receive bounded additions while small squads can earn a recovery multiplier',()=>{
+ const small=new Director(31),large=new Director(31);let recovery=0;
+ for(let i=0;i<100;i++){
+  for(const choice of Object.values(large.gate(35,90)).filter((v):v is GateChoice=>typeof v==='object')){
+   assert.notEqual(choice.op,'×');if(!choice.weapon)assert.ok(choice.value<=10);
+  }
+  const offers=small.gate(10,90);for(const choice of [offers.left,offers.right])if(choice.op==='×'){assert.equal(choice.value,2);recovery++;}
+ }
+ assert.ok(recovery>0);
 });

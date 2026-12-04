@@ -22,7 +22,7 @@ assets.load().then(()=>{
   const blue=assets.create(),red=assets.create(true);blue.position.x=-.8;red.position.x=.8;
   units.push(blue,red);
   for(const unit of units)for(const mesh of unit.getChildMeshes())shadows.addShadowCaster(mesh);
-  document.getElementById('status')!.textContent='GLB · 6.976 triangoli · 7 parti articolate · 3 animazioni per modello';
+  document.getElementById('status')!.textContent='GLB · 6.786 triangoli · 7 parti articolate · 3 animazioni per modello';
 }).catch(()=>{document.getElementById('status')!.textContent='Impossibile caricare i modelli. Ricarica la pagina.';});
 let time=0;
 engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000);time+=dt;if(rotate)camera.alpha+=dt*.25;units.forEach((unit,i)=>{const running=motion==='run';assets.animate(unit,time+i*.13,running,motion==='fire');unit.position.y=running?Math.abs(Math.sin(time*10+i))*.035:Math.sin(time*2)*.008;});scene.render();});

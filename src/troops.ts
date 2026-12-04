@@ -1,6 +1,6 @@
 export type Troop={id:number;x:number;z:number;scale:number;joining:boolean;delay:number;heading?:number};
 export function formation(count:number){
-  const n=Math.max(1,count),columns=Math.ceil(Math.sqrt(n*.65)),rows=Math.ceil(n/columns);
+  const n=Math.max(1,count),columns=Math.min(5,n),rows=Math.ceil(n/columns);
   const spacing=Math.min(.68,3.8/Math.max(1,columns-1),7/Math.max(1,rows-1));
   return {n,columns,spacing,scale:spacing/.68*.8,halfWidth:(columns-1)*spacing/2+spacing*.48};
 }
