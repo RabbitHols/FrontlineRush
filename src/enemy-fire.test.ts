@@ -41,3 +41,13 @@ test('an enemy missed during a lane transition cannot silently disappear',()=>{
  for(let i=0;i<10&&g.phase==='playing';i++)g.update(.05);
  assert.equal(g.phase,'lost');assert.equal(g.defense,0);assert.equal(g.soldiers,12);
 });
+test('enemy firing accelerates by 25 percent of the base rate per active minute and resets each run',()=>{
+ const g=isolated(),template=new Game(freshSave(),42).enemies[0];
+ const enemy={...template,id:900,distance:32,shooter:true,fireTimer:1};g.enemies=[enemy];
+ for(const [seconds,multiplier] of [[0,1],[59,1],[60,1.25],[120,1.5],[240,2],[600,3.5]]){
+  g.elapsed=seconds;enemy.distance=g.playerDistance+32;enemy.fireTimer=1;g.update(.04);
+  assert.ok(Math.abs(enemy.fireTimer-(1-.04*multiplier))<1e-8);
+ }
+ g.phase='paused';const timer=enemy.fireTimer,time=g.elapsed;g.update(.05);assert.equal(enemy.fireTimer,timer);assert.equal(g.elapsed,time);
+ g.reset();g.start();assert.equal(g.elapsed,0);
+});

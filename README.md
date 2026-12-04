@@ -36,7 +36,7 @@ Ogni nemico che tocca la squadra elimina esattamente un alleato, anche se è un 
 
 Il primo nemico che supera la squadra termina la corsa, anche se restano soldati alleati. Gli scontri fisici scambiano sempre un nemico per un soldato, senza rimuovere nemici che non hanno toccato la squadra. Lo scudo singolo nel HUD indica che il ponte è ancora difeso.
 
-Le formazioni principali includono da uno a tre tiratori; i gruppi in avvicinamento ne hanno uno. Sparano da 10–58 unità di distanza, con cadenze sfalsate di 3,2–3,95 secondi e al massimo cinque proiettili ostili in volo. I colpi arancioni mirano una sola volta alla posizione della squadra e attraversano anche le corsie: spostarsi dopo lo sparo permette di schivarli. Ogni impatto costa un soldato. Il budget degli scontri tiene conto del fuoco nemico previsto.
+Le formazioni principali includono da uno a tre tiratori; i gruppi in avvicinamento ne hanno uno. Sparano da 10–58 unità di distanza, con intervalli iniziali sfalsati di 3,2–3,95 secondi e al massimo cinque proiettili ostili in volo. Ogni minuto di gioco attivo aumenta la frequenza di 0,25 rispetto alla base: ×1,25 al minuto 1, ×1,50 al minuto 2, ×2 al minuto 4. La pausa non conta e la nuova corsa riparte da ×1. Il limite dei colpi in volo può frenare la frequenza effettiva nelle orde dense. I colpi arancioni mirano una sola volta alla posizione della squadra e attraversano anche le corsie: spostarsi dopo lo sparo permette di schivarli. Ogni impatto costa un soldato. Il budget degli scontri tiene conto del fuoco nemico previsto.
 
 ## Risorse e audio
 

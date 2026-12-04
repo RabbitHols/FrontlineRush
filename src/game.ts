@@ -544,7 +544,7 @@ export class Game{
       if(group){enemy.x=group.x+enemy.slotX;enemy.distance=group.distance+enemy.slotZ;}
       const gap=enemy.distance-playerDistance;
       if(enemy.shooter&&gap>10&&gap<58){
-        enemy.fireTimer-=dt;
+        enemy.fireTimer-=dt*(1+.25*Math.floor(this.elapsed/60));
         if(enemy.fireTimer<=0&&this.enemyBullets.filter(b=>!b.dead).length<5){
           this.enemyFire(enemy);enemy.fireTimer=3.2+(enemy.id%4)*.25;
         }
