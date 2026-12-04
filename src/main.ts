@@ -1,3 +1,5 @@
+import {gateCopy} from './gate-presentation';
+import {WEAPONS,WEAPON_DURATION} from './weapons';
 import {t,setLocale,getLocale,resolveLocale,troopCount,languages,bindStaticText} from './i18n';
 import './style.css';
 import { Game, freshSave, upgradeCost } from './game';
@@ -96,7 +98,7 @@ for(const kind of ['army', 'power'] as const) el('upgrade-' + kind).addEventList
   const cost = upgradeCost(game.save[kind]),beforeArmy=startingArmy(game.save.army); if((kind==='army'&&beforeArmy>=ARMY_CAP)||loading || systemPaused || game.phase !== 'ready' || game.save.coins < cost)return;
   game.save.coins -= cost; game.save[kind]++; game.reset(); world.rebuild(); updateMenu(); void save(); void unlockAudio().then(()=>{if(game.phase==='ready')playCasino('multiplier');}); toast(kind === 'army' ? t('✦ +{n} TRUPPE INIZIALI',{n:startingArmy(game.save.army)-beforeArmy}) : t('✦ POTENZA AUMENTATA'),false,true);
 });
-for(const [id,lane] of [['lane-left',-1],['lane-right',1]] as const)el(id).addEventListener('click',()=>{if(!systemPaused&&game.phase==='playing')game.selectLane(lane);});
+for(const [id,lane] of [['lane-left',-1],['lane-right',1],['gate-left',-1],['gate-right',1]] as const)el(id).addEventListener('click',()=>{if(!systemPaused&&game.phase==='playing')game.selectLane(lane);});
 canvas.addEventListener('pointerdown', event => { if(systemPaused || game.phase !== 'playing' || pointer!==null)return; pointer = event.pointerId; lastPointerX = event.clientX; lastPointerY = event.clientY; canvas.setPointerCapture(event.pointerId);game.selectLane(event.clientX<canvas.clientWidth/2?-1:1); });
 canvas.addEventListener('pointermove', event => { if(systemPaused || pointer !== event.pointerId || game.phase !== 'playing')return; const dx=event.clientX-lastPointerX;if(Math.abs(dx)>12){game.selectLane(dx<0?-1:1);lastPointerX=event.clientX;} game.targetOffset = Math.max(-MANEUVER_BACK, Math.min(MANEUVER_FORWARD, game.targetOffset - (event.clientY - lastPointerY) * world.inputDepth / canvas.clientHeight)); lastPointerY = event.clientY; });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
@@ -147,21 +149,33 @@ try {
       el('play-hint').hidden=game.elapsed>8;
       if(game.elapsed>pressureNoticeUntil){const foe=game.enemies[0];el('wave-status').textContent=foe?`${foe.boss?t('GIGANTE'):t('NEMICI')} · ${foe.lane<0?t('SINISTRA'):t('DESTRA')}`:t('SCEGLI IL PROSSIMO PORTALE');el('wave-status').classList.toggle('danger',!!foe?.boss);}
     }
-    let frameLoss=0;
+    const upcoming=game.gates.find(g=>!g.passed);
+    el('gate-preview').hidden=game.phase!=='playing'||!upcoming||upcoming.distance-game.playerDistance>22;
+    if(upcoming)for(const [id,lane,choice] of [['gate-left',-1,upcoming.left],['gate-right',1,upcoming.right]] as const){
+      const button=el<HTMLButtonElement>(id),copy=gateCopy(choice,game.soldiers);
+      button.querySelector('b')!.textContent=copy.title;button.querySelector('span')!.textContent=copy.cost;button.querySelector('small')!.textContent=copy.detail;
+      button.className=(choice.weapon??'recruits')+(game.targetX*lane>0?' selected':'')+(copy.unavailable?' unavailable':'');
+      button.setAttribute('aria-label',`${t(lane<0?'Corsia sinistra':'Corsia destra')}: ${copy.title}, ${copy.cost}, ${copy.detail}`);
+    }
+    const weapon=game.activeWeapon;el('weapon-status').hidden=game.phase!=='playing'||!weapon;
+    if(weapon){const label=t(WEAPONS[weapon].label)+' · '+t('{n} s',{n:game.weaponSeconds});if(el('weapon-status').textContent!==label)el('weapon-status').textContent=label;}
+    let frameLoss=0,weaponGate=false;
     for(const event of game.events){
       const z=event.distance-game.distance+3;
       if(event.type==='wave'){if(audioAllowed()&&event.text==='GIGANTE IN ARRIVO')combatAudio.warning();el('wave-status').textContent=t(event.text??'');el('wave-status').classList.toggle('danger',event.text==='ASSALTO ELITE'||event.text==='GIGANTE IN ARRIVO');}
       else if(event.type==='pressure'){if(audioAllowed())combatAudio.warning();pressureNoticeUntil=game.elapsed+1.6;el('wave-status').textContent=t(event.text??'');el('wave-status').classList.add('danger');toast('⚠ '+t('FUOCO DI SBARRAMENTO'),true);}
       else if(event.type==='enemy-shot'){world.burst(event.x,z,'red',2);if(audioAllowed()&&(platform.cloud||!document.hidden))combatAudio.enemyShoot();}
       else if(event.type==='shot'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);if(audioAllowed() && (platform.cloud || !document.hidden))combatAudio.shoot();}
-      else if(event.type==='gate'){const gained=event.gain??0;toast(gained>0?`✦ ${event.text} · +${troopCount(gained)}`:t('SQUADRA COMPLETA · 50 TRUPPE'),false,gained>0);world.burst(event.x,z,'yellow',20);playCasino(event.multiplier?'multiplier':'bonus');}
+      else if(event.type==='gate'){
+        if(event.weapon){weaponGate=true;toast(event.rejected?t('SOLDATI INSUFFICIENTI'):`${t(WEAPONS[event.weapon].label)} · ${t('{n} s',{n:WEAPON_DURATION})} · −${troopCount(-(event.gain??0))}`,!!event.rejected,!event.rejected);if(!event.rejected){world.burst(event.x,z,'yellow',20);playCasino('bonus');}continue;}
+        const gained=event.gain??0;toast(gained>0?`✦ ${event.text} · +${troopCount(gained)}`:t('SQUADRA COMPLETA · 50 TRUPPE'),false,gained>0);world.burst(event.x,z,'yellow',20);playCasino(event.multiplier?'multiplier':'bonus');}
       else if(event.type==='hit'){world.burst(event.x,z,'cyan',3);if(audioAllowed())combatAudio.impact();}
       else if(event.type==='obstacle'){toast(t(event.text??''),true);world.burst(event.x,z,'red',18);}
       else if(event.type==='kill'){world.burst(event.x,z,'red',6);}
       else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'red',2);}
       else if(event.type==='end'){resultsPending=true;combatAudio.stop();}
     }
-    if(frameLoss){toast(`−${troopCount(frameLoss)}`,true);if(audioAllowed())combatAudio.impact(true);}
+    if(frameLoss){if(!weaponGate)toast(`−${troopCount(frameLoss)}`,true);if(audioAllowed())combatAudio.impact(true);}
     combatAudio.music(game.phase==='playing'&&audioAllowed()&&(platform.cloud||!document.hidden),Math.min(1,game.enemies.length/40+(game.enemies.some(e=>e.boss)?.5:0)+game.soldiers/150));
     game.events=[];world.update(game.phase==='paused'?0:dt,time);document.body.classList.toggle('fighting-giant',world.healthBars.size>0);world.scene.render();if(resultsPending&&!world.squad.pendingLosses){resultsPending=false;results();}if(first){first=false;platform.firstFrame();void load();}
   };

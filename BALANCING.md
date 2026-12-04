@@ -93,3 +93,9 @@ Tutte le 120 corse terminano in combattimento e non superano 50 soldati. Le dura
 ## Presenza continua dei nemici
 
 La distanza di comparsa tiene il nuovo gruppo nell’inquadratura e sotto il limite di rendering di 65 unità: fanteria a 34–38 unità, gigante a 36. La distanza entra nel calcolo dell’esposizione e della salute, per mantenere coerente il bilanciamento. Il margine di 0.35 secondi lascia spazio a brevi pause tra gruppi e resta sotto il massimo di un secondo richiesto. Sono verificati ricambio senza portali, partite con potenza elevata, pausa, formazione e quantità di entità. `scripts/continuous-enemies-check.mjs` controlla anche la proiezione dei nemici nell’inquadratura mobile: massimo intervallo senza bersagli proiettati 0.35 s, 11 ondate nella prova di 30 s. Screenshot: `artifacts/continuous-enemies-mobile.png`.
+
+## Scelte di equipaggiamento
+
+I portali non fortunati successivi al primo, salvo uno ogni tre e la finestra finale, offrono +`round(10+0.16A)` soldati oppure un’arma temporanea al costo di `clamp(round(0.12A),3,7)` soldati. Il costo è una decisione volontaria: bypassa la riserva di sopravvivenza, ma l’offerta viene rifiutata se lascerebbe zero unità. Effetti da 20 secondi: perforanti su tre bersagli distinti con attenuazione 0.75 per passaggio, oppure danno ×2 su un bersaglio. Il Director continua a misurare la prestazione, senza aggiungere il moltiplicatore dell’arma al DPS nominale della generazione: il vantaggio non viene immediatamente annullato da un raddoppio automatico della vita nemica. La precisione conta al massimo un successo per proiettile anche quando attraversa più nemici.
+
+`src/gate-tradeoffs.test.ts` verifica generazione delle alternative, pagamenti, casi senza abbastanza soldati, sostituzione/scadenza, pausa, danni reali, penetrazione e muri. `scripts/gate-tradeoffs-check.mjs` verifica su mobile schede, acquisto, indicatore attivo e rifiuto del costo non pagabile.

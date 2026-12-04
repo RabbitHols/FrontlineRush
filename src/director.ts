@@ -1,3 +1,4 @@
+import {type GateChoice} from './weapons';
 import {sampleRunDuration,runPacing} from './run-pacing';
 import { PLAYER_SPEED, squadDps, type Lane } from './progression';
 export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -10,7 +11,7 @@ export class Director {
   performance:Performance;
   readonly targetDuration:number;
   pacing(seconds:number){return runPacing(seconds,this.targetDuration);}
-  private state:number;private bag:Pace[]=[];private last:Pace='relief';private sinceLucky=0;private nextGiant=0;
+  private state:number;private bag:Pace[]=[];private last:Pace='relief';private sinceLucky=0;private nextGiant=0;private gateCount=0;
   constructor(seed:number,profile=initialPerformance(),private recentLosses=0){this.state=seed>>>0||1;this.performance={...profile};this.targetDuration=sampleRunDuration(()=>this.random());this.nextGiant=4+Math.floor(this.random()*3);}
   random(){this.state=(Math.imul(this.state,1664525)+1013904223)>>>0;return this.state/4294967296;}
   private pace(index:number):Pace{
@@ -19,13 +20,22 @@ export class Director {
     if(!this.bag.length){this.bag=['build','build','close','surge'];for(let i=this.bag.length-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[this.bag[i],this.bag[j]]=[this.bag[j],this.bag[i]];}}
     return this.last=this.bag.pop()!;
   }
-  gate(army:number,seconds=0){
+  gate(army:number,seconds=0):{left:GateChoice;right:GateChoice;lucky:boolean}{
+    const index=this.gateCount++;
     const pacing=this.pacing(seconds);
     if(pacing.finale)return {left:{op:'+',value:2},right:{op:'+',value:3},lucky:false};
     const lucky=this.sinceLucky>=5||this.random()<.14;this.sinceLucky=lucky?0:this.sinceLucky+1;
     const aid=army<16?8+pacing.aid:0;
     const add={op:'+',value:Math.round(12+army*.28+this.random()*5+aid)};
-    const mult={op:'×',value:lucky?3:2};
+    const mult:GateChoice={op:'×',value:lucky?3:2};
+    // Keep an introductory reinforcement gate and guaranteed lucky rolls.
+    // Two out of every three later non-lucky offers trade troops for a weapon.
+    if(index>0&&index%3!==0&&!lucky){
+      const weapon=index%2?'piercing':'heavy';
+      const trade:GateChoice={op:'−',value:clamp(Math.round(army*.12),3,7),weapon};
+      const recruits:GateChoice={op:'+',value:Math.round(10+army*.16)};
+      return this.random()<.5?{left:trade,right:recruits,lucky:false}:{left:recruits,right:trade,lucky:false};
+    }
     return this.random()<.5?{left:mult,right:add,lucky}:{left:add,right:mult,lucky};
   }
   plan(index:number,army:number,power:number,seconds:number,playerLane:Lane=1):WavePlan{

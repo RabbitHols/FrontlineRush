@@ -1,3 +1,4 @@
+import {gateCopy} from './gate-presentation';
 import {t} from './i18n';
 import {InstanceBatch} from './instance-batch';
 import { Engine, Scene, Color3, Color4, Vector3, FreeCamera, Camera, HemisphericLight, DirectionalLight, MeshBuilder, Mesh, StandardMaterial, TransformNode, DynamicTexture, ShadowGenerator } from '@babylonjs/core';
@@ -26,7 +27,7 @@ export class World {
     const light = new HemisphericLight('ambient', new Vector3(.3, 1, -.4), this.scene); light.intensity = .7; light.groundColor = Color3.FromHexString('#657180');
     const sun = new DirectionalLight('sun', new Vector3(-.6, -1, .6), this.scene); sun.intensity = 1.15; sun.position.set(-12, 25, -10); sun.shadowFrustumSize = 48; sun.shadowMinZ = 1; sun.shadowMaxZ = 100;
     this.shadows = new ShadowGenerator(1024, sun); this.shadows.usePercentageCloserFiltering = true; this.shadows.filteringQuality = ShadowGenerator.QUALITY_LOW; this.shadows.bias = .001; this.shadows.normalBias = .025; this.shadows.setDarkness(.3);
-    for (const [name, hex] of Object.entries({ road:'#777f84', wall:'#405864', line:'#eee9da', edge:'#aab4ba', sand:'#d8ba87', cliff:'#be9568', water:'#377d9b', blue:'#1676ed', blueDark:'#2452a0', skin:'#ffdab2', helmet:'#83e5ff', black:'#1c3442', red:'#e24640', redDark:'#a62d32', yellow:'#fff2a1', white:'#ecf5e8', green:'#7eecad', gateBlue:'#57c9ed', tree:'#5f8c74', trunk:'#8b7158' })) this.mats[name] = this.material(name, hex);
+    for (const [name, hex] of Object.entries({ road:'#777f84', wall:'#405864', line:'#eee9da', edge:'#aab4ba', sand:'#d8ba87', cliff:'#be9568', water:'#377d9b', blue:'#1676ed', blueDark:'#2452a0', skin:'#ffdab2', helmet:'#83e5ff', black:'#1c3442', red:'#e24640', redDark:'#a62d32', yellow:'#fff2a1', white:'#ecf5e8', green:'#7eecad', gateBlue:'#57c9ed', gatePurple:'#b99aff', gateOrange:'#ffc06a', tree:'#5f8c74', trunk:'#8b7158' })) this.mats[name] = this.material(name, hex);
     this.mats.red.emissiveColor=Color3.FromHexString('#b5260b');
     this.mats.yellow.emissiveColor = Color3.FromHexString('#e8c35b');
     this.shadow = this.material('shadow', '#142c37'); this.shadow.alpha = .22; this.shadow.disableLighting = true;
@@ -87,17 +88,22 @@ export class World {
   gate(index:number){
     const data=this.game.gates[index];const root=new TransformNode('gate',this.scene);
     for(const [side,choice] of [[-1,data.left],[1,data.right]] as const){
-      const x=side*2.35;const color=choice.op==='×'?'green':'gateBlue';
+      const x=side*2.35;const copy=gateCopy(choice,this.game.soldiers);const color=choice.weapon==='piercing'?'gatePurple':choice.weapon==='heavy'?'gateOrange':choice.op==='×'?'green':'gateBlue';
       this.box('gate-post',.14,3.6,.16,color,x-2.15,1.8,0,root);this.box('gate-post',.14,3.6,.16,color,x+2.15,1.8,0,root);
       this.box('gate-top',4.4,.15,.2,color,x,3.6,0,root);
       const pane=this.box('field',4.15,3.2,.04,color,x,1.8,0,root);const mat=this.mats[color].clone('transparent-gate');mat.alpha=.14;mat.backFaceCulling=false;pane.material=mat;
-      const texture=new DynamicTexture('gate-label',{width:512,height:256},this.scene,false);const ctx=texture.getContext() as CanvasRenderingContext2D;ctx.clearRect(0,0,512,256);ctx.fillStyle=choice.op==='×'?'#adffd0':'#bdefff';ctx.fillRect(0,0,512,256);ctx.font='900 148px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#153645';ctx.fillText(choice.op+choice.value,256,139);texture.update();
+      const texture=new DynamicTexture('gate-label',{width:512,height:256},this.scene,false);const ctx=texture.getContext() as CanvasRenderingContext2D;
+      ctx.fillStyle=choice.weapon==='piercing'?'#d5c3ff':choice.weapon==='heavy'?'#ffcd8b':choice.op==='×'?'#adffd0':'#bdefff';ctx.fillRect(0,0,512,256);
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#153645';
+      ctx.font='900 38px Arial';ctx.fillText(copy.title,256,38,478);
+      ctx.fillStyle=choice.weapon?'#8a2540':'#153645';ctx.font=choice.weapon?'900 76px Arial':'900 110px Arial';ctx.fillText(choice.weapon?copy.cost:choice.op+choice.value,256,124,478);
+      ctx.fillStyle='#153645';ctx.font='800 32px Arial';ctx.fillText(copy.detail,256,220,478);texture.update();
       const label=MeshBuilder.CreatePlane('label',{width:3.6,height:1.8,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.position.set(x,2.55,-.08);label.parent=root;const labelMat=new StandardMaterial('labelMat',this.scene);labelMat.diffuseTexture=texture;labelMat.emissiveColor=Color3.White();labelMat.disableLighting=true;label.material=labelMat;
     }
     return root;
   }
   private syncGates(){
-    const key=this.game.gates.map(g=>g.id).join(',');if(key===this.gateKey)return;this.gateKey=key;
+    const key=this.game.gates.map(g=>`${g.id}:${[g.left,g.right].map(c=>c.weapon&&this.game.soldiers<=c.value?1:0).join('')}`).join(',');if(key===this.gateKey)return;this.gateKey=key;
     for(const root of this.gateMeshes){for(const mesh of root.getChildMeshes())if(mesh.name==='label'||mesh.name==='field')mesh.material?.dispose(false,true);root.dispose();}
     this.gateMeshes=this.game.gates.map((_,i)=>this.gate(i));
   }
@@ -176,8 +182,8 @@ export class World {
     const hostile=new Set(g.enemyBullets.map(b=>b.id));
     for(const [id,m]of this.enemyBulletMeshes)if(!hostile.has(id)){m.dispose();this.enemyBulletMeshes.delete(id);}
     for(const b of g.enemyBullets){let m=this.enemyBulletMeshes.get(b.id);if(!m){m=this.box('hostile-bullet',.19,.19,.85,'red',0,.85,0);this.enemyBulletMeshes.set(b.id,m);}m.position.set(b.x,.85,b.distance-distance+3);m.rotation.y=Math.atan2(b.vx,b.vz);}
-    this.playerBullets.update(g.bullets,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+3,sx:.10,sy:.10,sz:.85}));
-    this.tracerGlow.update(g.bullets,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+2.55,sx:.24,sy:.24,sz:1.65}));
+    this.playerBullets.update(g.bullets,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+3,sx:b.weapon==='heavy'?.16:.10,sy:b.weapon==='heavy'?.16:.10,sz:b.weapon==='heavy'?1.2:.85}));
+    this.tracerGlow.update(g.bullets,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+2.55,sx:b.weapon==='heavy'?.32:.24,sy:b.weapon==='heavy'?.32:.24,sz:b.weapon==='piercing'?2.6:1.65}));
     for(let i=this.sparks.length-1;i>=0;i--){const s=this.sparks[i];s.life-=dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.z+=s.vz*dt-(g.phase==='playing'?PLAYER_SPEED*dt:0);s.mesh.position.y+=dt;s.mesh.scaling.setAll(Math.max(.01,s.life*2));if(s.life<=0){s.mesh.dispose();this.sparks.splice(i,1);}}
   }
 }

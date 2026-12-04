@@ -1,3 +1,4 @@
+import {WEAPONS,WEAPON_DURATION,type WeaponMode,type GateChoice} from './weapons';
 import {TroopFormation,type Troop} from './troops';
 import {EnemyGrid} from './enemy-grid';
 import { ARMY_CAP,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,coastConfig,shotCount,startingArmy } from './progression';
@@ -19,17 +20,20 @@ export function parseSave(raw:string|null):Save{
   return s;
 }
 export const applyGate=(count:number,op:string,value:number)=>clamp(op==='×'?count*value:op==='+'?count+value:count-value,1,ARMY_CAP);
-export type Gate={id:number;distance:number;passed:boolean;lucky:boolean;left:{op:string;value:number};right:{op:string;value:number}};
+export type Gate={id:number;distance:number;passed:boolean;lucky:boolean;left:GateChoice;right:GateChoice};
 export type Enemy={lane:Lane;id:number;x:number;distance:number;hp:number;maxHp:number;speed:number;charging:boolean;boss:boolean;dead:boolean;shooter:boolean;fireTimer:number;wave:number;slotX:number;slotZ:number;scale:number;radius:number;contactDamage:number};
 export type EnemyFormation={lane:Lane;wave:number;x:number;distance:number;speed:number;halfWidth:number};
-export type Bullet={id:number;x:number;distance:number;damage:number;dead:boolean;y?:number;scale?:number;troopId?:number;lane?:Lane};
+export type Bullet={id:number;x:number;distance:number;damage:number;dead:boolean;y?:number;scale?:number;troopId?:number;lane?:Lane;weapon?:WeaponMode;remainingHits?:number;hitIds?:number[];retention?:number};
 export type EnemyBullet=Bullet&{vx:number;vz:number;pressure?:boolean;finale?:boolean};
-export type GameEvent={type:'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;text?:string;gain?:number;multiplier?:boolean;troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
+export type GameEvent={type:'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
 export type ObstacleChoice={kind:'wall'|'bars'|'open';cost:number};
 export type Obstacle={id:number;distance:number;passed:boolean;brokenLane?:Lane;left:ObstacleChoice;right:ObstacleChoice};
 export type Metrics={shots:number;hits:number;kills:number;seconds:number;distance:number;spawned:number;contacts:number;enemyShots:number;enemyHits:number;losses:number;nearKills:number;midKills:number;farKills:number;pressureShots:number;pressureHits:number};
 const metrics=():Metrics=>({shots:0,hits:0,kills:0,seconds:0,distance:0,spawned:0,contacts:0,enemyShots:0,enemyHits:0,losses:0,nearKills:0,midKills:0,farKills:0,pressureShots:0,pressureHits:0});
 export class Game{
+  weapon:WeaponMode|undefined;weaponUntil=0;
+  get activeWeapon(){return this.weaponUntil>this.elapsed?this.weapon:undefined;}
+  get weaponSeconds(){return Math.max(0,Math.ceil(this.weaponUntil-this.elapsed));}
   phase:Phase='ready';distance=0;x=LANE_X;targetX=LANE_X;offset=0;targetOffset=0;soldiers=12;kills=0;earned=0;elapsed=0;shotTimer=0;id=0;wave=0;runCoins=0;newRecord=false;
   obstacles:Obstacle[]=[];private nextObstacle=24;private obstacleId=0;endReason='';
   get lane():Lane{return this.x<0?-1:1;}
@@ -43,7 +47,7 @@ export class Game{
   get playerDistance(){return this.distance+this.offset;}
   get gateProgress(){const next=this.gates.find(g=>!g.passed);return next?clamp((this.playerDistance-this.lastGateDistance)/(next.distance-this.lastGateDistance),0,1):0;}
   reset(){
-    this.phase='ready';this.distance=0;this.x=LANE_X;this.targetX=LANE_X;this.offset=0;this.targetOffset=0;this.soldiers=startingArmy(this.save.army);this.kills=0;this.earned=0;this.elapsed=0;this.shotTimer=0;this.id=0;this.wave=0;this.runCoins=0;this.newRecord=false;
+    this.phase='ready';this.weapon=undefined;this.weaponUntil=0;this.distance=0;this.x=LANE_X;this.targetX=LANE_X;this.offset=0;this.targetOffset=0;this.soldiers=startingArmy(this.save.army);this.kills=0;this.earned=0;this.elapsed=0;this.shotTimer=0;this.id=0;this.wave=0;this.runCoins=0;this.newRecord=false;
     this.obstacles=[];this.nextObstacle=24;this.obstacleId=0;this.endReason='';
     this.troops.reset(this.soldiers);this.formations.clear();this.pendingWave=false;this.emptyFieldTime=0;this.pressureCooldown=0;this.pressureWarning=0;this.finaleTimer=0;this.finaleWarned=false;
     this.bullets=[];this.enemyBullets=[];this.enemies=[];this.gates=[];this.events=[];this.stats=metrics();this.waveStats=metrics();this.plans=[];this.waveResults=[];this.recordedWave=0;this.gateId=0;this.lastGateDistance=0;
@@ -150,8 +154,12 @@ export class Game{
     for(const gate of this.gates)if(!gate.passed&&playerDistance>=gate.distance){
       // Record the fight before the portal replenishes the squad.
       gate.passed=true;this.lastGateDistance=gate.distance;const choice=this.x<0?gate.left:gate.right,before=this.soldiers;
-      this.soldiers=applyGate(before,choice.op,choice.value);this.troops.sync(this.soldiers);
-      this.events.push({type:'gate',x:this.x,distance:playerDistance,text:choice.op+choice.value,gain:this.soldiers-before,multiplier:choice.op==='×',troops:this.soldiers});
+      const rejected=!!choice.weapon&&before<=choice.value;
+      if(choice.weapon&&!rejected){
+        // A voluntary purchase pays the full displayed cost, bypassing combat protection.
+        this.loss(choice.value,this.x,true);this.weapon=choice.weapon;this.weaponUntil=this.elapsed+WEAPON_DURATION;
+      }else if(!choice.weapon){this.soldiers=applyGate(before,choice.op,choice.value);this.troops.sync(this.soldiers);}
+      this.events.push({type:'gate',x:this.x,distance:playerDistance,text:choice.op+choice.value,gain:this.soldiers-before,multiplier:choice.op==='×',weapon:choice.weapon,rejected,troops:this.soldiers});
       // The initial scouts are already charging; subsequent gates start fresh waves.
       if(gate.id>0){if(this.enemies.length)this.pendingWave=true;else this.spawnWave();}this.addGate();
     }
@@ -169,14 +177,14 @@ export class Game{
     this.updatePressure(dt);
     this.shotTimer-=dt;
     if(this.shotTimer<=0&&Math.abs(this.x-this.targetX)<.25){
-      this.shotTimer=FIRE_INTERVAL;const count=shotCount(this.soldiers),damage=bulletDamage(this.save.power,this.soldiers)*this.soldiers/Math.max(1,count),center=this.troops.center(this.x);
+      this.shotTimer=FIRE_INTERVAL;const weapon=this.activeWeapon?WEAPONS[this.activeWeapon!]:undefined;const count=shotCount(this.soldiers),damage=bulletDamage(this.save.power,this.soldiers)*this.soldiers/Math.max(1,count)*(weapon?.damage??1),center=this.troops.center(this.x);
       // A few bright tracer streaks carry the squad's full DPS; the latest design replaces one bullet per soldier.
       const muzzles:{x:number;y:number;distance:number}[]=[];
       const ready=this.troops.units.filter(u=>!u.joining),frontZ=Math.max(-100,...ready.map(u=>u.z));
       const front=ready.filter(u=>u.z>=frontZ-.2).sort((a,b)=>a.x-b.x);
       if(front.length)for(let i=0;i<count;i++){
         const unit=front[count>1?Math.round(i*(front.length-1)/(count-1)):0];
-        this.bullets.push({id:this.id++,troopId:unit.id,lane:this.lane,x:center+unit.x-.2*unit.scale,y:.99*unit.scale,distance:playerDistance+unit.z+1.05*unit.scale,scale:unit.scale,damage,dead:false});
+        this.bullets.push({id:this.id++,troopId:unit.id,lane:this.lane,x:center+unit.x-.2*unit.scale,y:.99*unit.scale,distance:playerDistance+unit.z+1.05*unit.scale,scale:unit.scale,damage,dead:false,weapon:this.activeWeapon,remainingHits:weapon?.targets??1,retention:weapon?.retention??1,hitIds:[]});
       }
       for(const b of this.bullets.slice(-count))if(front.length)muzzles.push({x:b.x,y:b.y??.8,distance:b.distance});
       if(front.length){if(fighting){this.stats.shots+=count;this.waveStats.shots+=count;}this.events.push({type:'shot',x:this.x,distance:playerDistance,muzzles});}
@@ -195,17 +203,24 @@ export class Game{
     for(const bullet of this.bullets){
       const before=bullet.distance;bullet.distance+=dt*42;
       if(bullet.distance-playerDistance>40){bullet.dead=true;continue;}
-      const enemy=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane);
       const wall=this.obstacles.find(o=>{const side=bullet.lane===-1?o.left:o.right;return side.kind==='wall'&&before<=o.distance+.35&&bullet.distance>=o.distance-.35;});
-      if(wall&&(!enemy||wall.distance-.35<enemy.distance-enemy.radius)){bullet.dead=true;this.events.push({type:'hit',x:bullet.x,distance:wall.distance});continue;}
-      if(!enemy)continue;
-      bullet.dead=true;enemy.hp-=bullet.damage;this.stats.hits++;this.waveStats.hits++;
-      this.events.push({type:'hit',x:bullet.x,distance:enemy.distance});
-      if(enemy.hp<=0){
-        enemy.dead=true;this.kills++;this.stats.kills++;this.waveStats.kills++;
-        const gap=Math.max(0,enemy.distance-playerDistance);this.stats.distance+=gap;this.waveStats.distance+=gap;
-        const band=gap<10?'nearKills':gap<22?'midKills':'farKills';this.stats[band]++;this.waveStats[band]++;
-        this.runCoins+=(enemy.boss?10:1)*Math.min(6,2+Math.floor(this.elapsed/90));this.events.push({type:'kill',x:enemy.x,distance:enemy.distance});
+      while(!bullet.dead){
+        const enemy=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane,bullet.hitIds);
+        if(wall&&(!enemy||wall.distance-.35<enemy.distance-enemy.radius)){bullet.dead=true;this.events.push({type:'hit',x:bullet.x,distance:wall.distance});break;}
+        if(!enemy)break;
+        bullet.hitIds??=[];
+        // Accuracy counts successful projectiles, not all penetrated targets.
+        if(!bullet.hitIds.length){this.stats.hits++;this.waveStats.hits++;}
+        bullet.hitIds.push(enemy.id);enemy.hp-=bullet.damage;
+        bullet.remainingHits=(bullet.remainingHits??1)-1;bullet.dead=bullet.remainingHits<=0;
+        bullet.damage*=bullet.retention??1;
+        this.events.push({type:'hit',x:bullet.x,distance:enemy.distance});
+        if(enemy.hp<=0){
+          enemy.dead=true;this.kills++;this.stats.kills++;this.waveStats.kills++;
+          const gap=Math.max(0,enemy.distance-playerDistance);this.stats.distance+=gap;this.waveStats.distance+=gap;
+          const band=gap<10?'nearKills':gap<22?'midKills':'farKills';this.stats[band]++;this.waveStats[band]++;
+          this.runCoins+=(enemy.boss?10:1)*Math.min(6,2+Math.floor(this.elapsed/90));this.events.push({type:'kill',x:enemy.x,distance:enemy.distance});
+        }
       }
     }
     for(const enemy of this.enemies)if(!enemy.dead&&enemy.distance<playerDistance+(enemy.boss?1.5:.65)){

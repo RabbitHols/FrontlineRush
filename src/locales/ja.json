@@ -82,5 +82,14 @@
   "Frontline Rush, inizio": "基地へ戻る",
   "Frontline Rush — Guida la tua squadra": "Frontline Rush — 部隊を準備",
   "Guida la squadra, attraversa i moltiplicatori e sopravvivi alle ondate infinite. Un arcade 3D da giocare con un dito.": "2つのレーン。壁を避け、ボーナスと障害物を見極めよう。",
-  "MAX": "最大"
+  "MAX": "最大",
+  "PERFORANTI": "貫通弾",
+  "3 BERSAGLI": "3体貫通",
+  "COLPI PESANTI": "強化弾",
+  "DANNO ×2": "ダメージ ×2",
+  "SERVONO {n} SOLDATI": "兵士が{n}人必要",
+  "FINO A 50 SOLDATI": "兵士は最大50人",
+  "{n} s": "{n}秒",
+  "SOLDATI INSUFFICIENTI": "兵士が足りません",
+  "Scegli il potenziamento": "強化を選ぼう"
 }

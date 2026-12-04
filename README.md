@@ -69,3 +69,13 @@ I cataloghi sono in `src/locales/`; `src/i18n.ts` gestisce selezione, interpolaz
 Il Director usa una distribuzione normale troncata tra 3 e 10 minuti, con media obiettivo di 7 minuti. Nemici, aiuti dei portali e riserva di sopravvivenza seguono il tempo relativo alla durata estratta. Uno sbarramento visibile chiude la corsa nella finestra finale. I muri restano letali anche prima dei tre minuti; la pausa non consuma il tempo. Dettagli matematici e risultati delle 120 simulazioni in `BALANCING.md`.
 
 I gruppi nemici vengono rinnovati anche senza attraversare portali: massimo 0.35 secondi senza avversari, poi una nuova formazione già visibile in lontananza. Il timer si arresta in pausa; i giganti continuano a comparire come ondate singole.
+
+## Portali con compromessi
+
+Dopo il portale introduttivo, due offerte ordinarie su tre propongono rinforzi contro un potenziamento dell’arma da 20 secondi. I portali fortunati e il finale mantengono le proprie regole. Il costo dell’arma è fissato quando compare il portale: `clamp(round(soldati × 0.12),3,7)` soldati, rimossi individualmente anche se il costo intacca la riserva del Director. Deve restare almeno un soldato: se il costo non è pagabile, non vengono concessi effetti né sottratte truppe.
+
+- **Perforanti:** un tracciante colpisce fino a tre nemici distinti nella stessa corsia, con danno 100% / 75% / 56.25%. I muri fermano i colpi e un gigante viene colpito una sola volta da ogni proiettile. Scia allungata.
+- **Colpi pesanti:** danno doppio per ogni tracciante, utile contro i giganti; proiettile più grande.
+- **Rinforzi:** più soldati, fino al massimo di 50. Non cancellano il potenziamento attivo.
+
+Un nuovo potenziamento sostituisce quello precedente; acquistare lo stesso riporta il timer a 20 secondi, senza sommare danni o durata. La pausa congela il timer. Il bonus non viene salvato tra corse. Il costo e l’effetto compaiono sui portali e sulle due schede toccabili prima della scelta; il timer dell’arma resta visibile durante l’effetto. Le nuove scritte sono tradotte in tutte le dieci lingue. I proiettili già sparati conservano l’effetto con cui sono partiti.

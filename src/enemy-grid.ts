@@ -11,10 +11,10 @@ export class EnemyGrid {
       }
     }
   }
-  firstHit(x:number,from:number,to:number,lane?:Lane){
+  firstHit(x:number,from:number,to:number,lane?:Lane,excluded:readonly number[]=[]){
     let hit:Enemy|undefined,nearest=Infinity;
     for(let z=Math.floor(from/2);z<=Math.floor(to/2);z++)for(const enemy of this.cells.get(Math.floor(x/2)+':'+z)??[]){
-      if(enemy.dead||(lane!==undefined&&enemy.lane!==lane)||Math.abs(enemy.x-x)>enemy.radius)continue;
+      if(enemy.dead||excluded.includes(enemy.id)||(lane!==undefined&&enemy.lane!==lane)||Math.abs(enemy.x-x)>enemy.radius)continue;
       const entry=enemy.distance-enemy.radius;
       if(from<=enemy.distance+enemy.radius&&to>=entry&&entry<nearest){hit=enemy;nearest=entry;}
     }

@@ -26,6 +26,8 @@
   </main>
   <div id="play-hint" hidden><span>✥</span> ← → CAMBIA CORSIA · ↑ ↓ AVANZA / ARRETRA</div>
   <div id="maneuver" aria-label="Posizione nella fascia di manovra" hidden><span>AVANTI</span><div class="maneuver-track"><i id="maneuver-dot"></i></div><span>INDIETRO</span></div>
+  <div id="weapon-status" hidden role="status"></div>
+  <div id="gate-preview" hidden aria-label="Scegli il potenziamento"><button id="gate-left"><b></b><span></span><small></small></button><button id="gate-right"><b></b><span></span><small></small></button></div>
   <div id="toast" role="status"></div>
   <section id="pause-screen" class="modal-backdrop" hidden><div class="modal"><div class="eyebrow">PRENDI FIATO</div><h2>In pausa<span>.</span></h2><p>La tua squadra ti aspetta.</p><button id="resume" class="primary">RIPRENDI <span>▶</span></button><button id="quit" class="secondary">Torna alla base</button></div></section>
   <section id="result" class="modal-backdrop" hidden><div class="modal"><div id="result-eyebrow" class="eyebrow">CORSA TERMINATA</div><div id="result-medal">✦</div><h2 id="result-title">Nuovo record<span>!</span></h2><p id="result-description">Il settore è tuo. Preparati alla prossima sfida.</p><div class="result-stats"><div><small>RICOMPENSA</small><strong class="gold" id="reward">+120</strong></div><div><small>ELIMINATI</small><strong id="result-kills">24</strong></div></div><button id="continue" class="primary">TORNA ALLA BASE <span>⌂</span></button></div></section>

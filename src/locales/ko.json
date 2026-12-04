@@ -82,5 +82,14 @@
   "Frontline Rush, inizio": "기지로 복귀",
   "Frontline Rush — Guida la tua squadra": "Frontline Rush — 분대 준비",
   "Guida la squadra, attraversa i moltiplicatori e sopravvivi alle ondate infinite. Un arcade 3D da giocare con un dito.": "두 개의 경로. 벽을 피하고 보너스와 장벽 사이에서 선택하세요.",
-  "MAX": "최대"
+  "MAX": "최대",
+  "PERFORANTI": "관통탄",
+  "3 BERSAGLI": "대상 3명",
+  "COLPI PESANTI": "강화탄",
+  "DANNO ×2": "피해량 ×2",
+  "SERVONO {n} SOLDATI": "병사 {n}명 필요",
+  "FINO A 50 SOLDATI": "최대 병사 50명",
+  "{n} s": "{n}초",
+  "SOLDATI INSUFFICIENTI": "병사가 부족합니다",
+  "Scegli il potenziamento": "강화를 선택하세요"
 }
