@@ -2,7 +2,7 @@ import {writeFileSync} from 'node:fs';
 import {Game,freshSave,applyGate} from '../src/game';
 const rows=[];
 for(const weapon of [undefined,'grenade'] as const)for(let seed=1;seed<=6;seed++){
- const s=freshSave();s.coins=1000;const g=new Game(s,seed*997);g.start(weapon);
+ const s={...freshSave(),completedRuns:6,tutorialComplete:true};s.coins=1000;const g=new Game(s,seed*997);g.start(weapon);
  let total=0,crowded=0,max=0,steps=0,giants=0;
  for(;steps<60*180&&g.phase==='playing';steps++){
   const nearest=g.enemies.filter(e=>!e.dead).sort((a,b)=>a.distance-b.distance)[0];

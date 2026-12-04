@@ -4,7 +4,7 @@ import {Game,freshSave,applyGate} from '../src/game';
 const rows=[];
 const modes:(WeaponMode|undefined)[]=process.argv[4]==='all'?[undefined,...WEAPON_MODES]:[undefined,'grenade'];
 for(const weapon of modes)for(let seed=1;seed<=Number(process.argv[3]??6);seed++){
- const s=freshSave();s.coins=1000;const g=new Game(s,seed*997);g.start(weapon);
+ const s={...freshSave(),completedRuns:6,tutorialComplete:true};s.coins=1000;const g=new Game(s,seed*997);g.start(weapon);
  let total=0,crowded=0,max=0,steps=0,giants=0,peak=g.soldiers,trough=g.soldiers,falling=false,swings=0;let middleMin=50,middleMax=0;
  for(;steps<60*610&&g.phase==='playing';steps++){
   const nearest=g.enemies.filter(e=>!e.dead).sort((a,b)=>a.distance-b.distance)[0];

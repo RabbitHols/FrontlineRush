@@ -26,7 +26,7 @@ test('pause freezes grenade flight and reset clears it',()=>{
 
 test('squad size controls staggered grenade launches with one audio event per volley',()=>{
  for(const [army,count] of [[5,1],[12,2],[40,4],[50,5]]){
-  const g=new Game({...freshSave(),coins:100},42);g.start('grenade');g.soldiers=army;g.troops.reset(army);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
+  const g=new Game({...freshSave(),completedRuns:6,coins:100},42);g.start('grenade');g.soldiers=army;g.troops.reset(army);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
   Object.defineProperty(g,'spawnWave',{value:()=>{}});Object.defineProperty(g,'nextPowerup',{value:Infinity,writable:true});
   g.update(.01);const bullets=[...g.bullets];assert.equal(bullets.length,count);assert.equal(bullets.filter(b=>b.launched).length,1);
   assert.equal(g.events.filter(e=>e.type==='shot').length,1);g.shotTimer=999;
@@ -57,7 +57,7 @@ test('a blast damages the group once, removes bounded front casualties and prese
  assert.deepEqual(losses,[4,4]);
 });
 test('queued muzzle flashes and projectiles are cancelled when their soldier dies',()=>{
- const g=new Game({...freshSave(),coins:100},42);g.start('grenade');g.soldiers=50;g.troops.reset(50);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
+ const g=new Game({...freshSave(),completedRuns:6,coins:100},42);g.start('grenade');g.soldiers=50;g.troops.reset(50);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
  g.update(.01);g.shotTimer=999;const waiting=g.bullets.find(b=>!b.launched)!;const id=waiting.id;
  g.troops.units.splice(g.troops.units.findIndex(u=>u.id===waiting.troopId),1);g.soldiers--;
  for(let i=0;i<20;i++)g.update(.01);
@@ -66,7 +66,7 @@ test('queued muzzle flashes and projectiles are cancelled when their soldier die
 
 test('ordinary volleys stagger visible tracers and flashes without adding shot sounds',()=>{
  for(const mode of [undefined,'rapid','heavy'] as const){
-  const g=new Game({...freshSave(),coins:100},42);g.start(mode);g.soldiers=50;g.troops.reset(50);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
+  const g=new Game({...freshSave(),completedRuns:6,coins:100},42);g.start(mode);g.soldiers=50;g.troops.reset(50);g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
   Object.defineProperty(g,'spawnWave',{value:()=>{}});Object.defineProperty(g,'nextPowerup',{value:Infinity,writable:true});
   g.update(.001);g.shotTimer=999;const launchTimes=[g.elapsed];let shotSounds=g.events.filter(e=>e.type==='shot').length;
   for(let i=0;i<180;i++){

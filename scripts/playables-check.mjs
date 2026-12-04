@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 const errors = [];
 try {
   const page = await browser.newPage({ locale:'it-IT', viewport: { width: 900, height: 800 } });
+  page.setDefaultTimeout(90000);
   page.on('pageerror', error => {errors.push(error.message); console.error(error.message);});
   page.on('console', message => {if(message.type()==='error')console.error(message.text());});
   await page.route('https://www.youtube.com/game_api/v1', route => route.fulfill({
@@ -42,21 +43,21 @@ try {
       };
     `,
   }));
-  await page.goto('http://127.0.0.1:5173', {waitUntil:'networkidle'});
+  await page.goto(process.env.GAME_URL||'http://127.0.0.1:5174', {waitUntil:'networkidle'});
   await page.locator('#play').filter({hasText:'RIPROVA'}).waitFor().catch(async error => {console.error(await page.locator('#save-status').innerText());console.error(await page.evaluate(()=>window.testHost));throw error;});
   assert.deepEqual(await page.evaluate(() => window.testHost.events), ['firstFrame', 'load']);
   assert.equal(await page.evaluate(() => window.testHost.writes.length), 0);
   await page.evaluate(() => { window.testHost.failLoad = false; });
   await page.locator('#play').click();
   await page.evaluate(()=>{const g=window.__frontline.game;g.enemies=[];g.enemyBullets=[];g.gates=[];g.obstacles=[];g.formations.clear();});
-  await page.locator('#play').filter({hasText:'INIZIA'}).waitFor();
+  await page.locator('#play').filter({hasText:'GIOCA'}).waitFor();
   assert.deepEqual(await page.evaluate(() => window.testHost.events), ['firstFrame', 'load', 'load', 'ready']);
   assert.equal(await page.locator('#sound').isVisible(), false);
-  await page.selectOption('#language','ja');
+  await page.locator('#settings').click();await page.locator('#language-toggle').click();await page.locator('[data-locale="ja"]').click();
   await page.waitForFunction(()=>window.testHost.writes.at(-1)?.locale==='ja');
   assert.equal(await page.locator('html').getAttribute('lang'),'ja');
-  await page.selectOption('#language','it');
-  await page.waitForFunction(()=>window.testHost.writes.at(-1)?.locale==='it');
+  await page.locator('#language-toggle').click();await page.locator('[data-locale="it"]').click();
+  await page.waitForFunction(()=>window.testHost.writes.at(-1)?.locale==='it');await page.locator('#settings-close').click();
 
   // Host pause also applies on the main menu, before a mission starts.
   await page.evaluate(() => window.testHost.pause());

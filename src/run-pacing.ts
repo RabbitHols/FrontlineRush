@@ -18,15 +18,11 @@ export function sampleRunDuration(random:()=>number){
   }
   return RUN_MEAN;
 }
+/** The sampled time is a pressure peak, never a deadline or an execution timer. */
 export function runPacing(seconds:number,target:number){
   const progress=Math.max(0,Math.min(1,seconds/target));
   const ramp=progress*progress*(3-2*progress);
-  return {
-    progress,ramp,
-    pressure:.65+.85*ramp,
-    // Gunfire reserve only: physical contacts always remove one real soldier.
-    reserve:seconds<Math.min(RUN_MAX-2,Math.max(RUN_MIN,target))?Math.max(4,Math.round(7-3*ramp)):0,
-    finale:seconds>=Math.max(RUN_MIN-12,target-12),
-    aid:Math.round(10*(1-ramp)),
-  };
+  const cycle=seconds<=target?target:target+Math.round((seconds-target)/150)*150;
+  const peak=Math.exp(-.5*Math.pow((seconds-cycle)/32,2));
+  return {progress,ramp,peak,pressure:.8+.2*ramp+peak*(.45+Math.min(.4,seconds/1200)),reserve:0,finale:false,aid:Math.round(6*(1-peak))};
 }

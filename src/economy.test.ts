@@ -11,7 +11,7 @@ test('dense waves cannot exceed 30 coins per active minute',()=>{
 });
 test('all weapons charge their price and emit their distinct projectile patterns',()=>{
  for(const mode of WEAPON_MODES){
-  const save=freshSave();save.coins=200;const g=new Game(save,42);assert.equal(g.start(mode),true);
+  const save={...freshSave(),completedRuns:6};save.coins=200;const g=new Game(save,42);assert.equal(g.start(mode),true);
   assert.equal(save.coins,200-RUN_WEAPON_COST[mode]);g.enemies=[];g.obstacles=[];g.gates=[];g.update(.01);
   assert.ok(g.bullets.length>0,mode);assert.ok(g.bullets.every(b=>b.range===WEAPONS[mode].range&&b.weapon===mode));
   assert.equal(g.shotTimer,WEAPONS[mode].interval);
@@ -19,7 +19,7 @@ test('all weapons charge their price and emit their distinct projectile patterns
  }
 });
 test('tracers survive effective range and are cleaned up beyond the horizon',()=>{
- const s=freshSave();s.coins=100;const g=new Game(s,42);g.start('shotgun');g.enemies=[];g.obstacles=[];g.gates=[];g.update(.01);
+ const s={...freshSave(),completedRuns:6};s.coins=100;const g=new Game(s,42);g.start('shotgun');g.enemies=[];g.obstacles=[];g.gates=[];g.update(.01);
  const ids=g.bullets.map(b=>b.id);g.shotTimer=100;g.formations.clear();g.powerups=[];Object.defineProperty(g,'spawnWave',{value:()=>{}});Object.defineProperty(g,'nextPowerup',{value:Infinity,writable:true});
  for(let i=0;i<40;i++)g.update(.02);
  assert.ok(g.bullets.some(b=>ids.includes(b.id)&&b.travelled!>b.range!));

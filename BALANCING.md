@@ -1,4 +1,34 @@
-# Endless: difficoltà adattiva e fortuna
+# Endless: incontri e cavalcavia — revisione corrente
+
+## Sequenza e pressione
+
+La home avvia la regia `choreographed:true` a ogni corsa. Sei incontri introducono crescita, doppia corsia, recupero, cavalcavia, recupero e assalto combinato, con tempi minimi 0/20/40/60/82/100 s. Un incontro non interrompe quello in corso. Le squadre già grandi possono anticipare il primo attacco; dopo 120 s il Director sceglie gli schemi, favorendo assalti quando la squadra resta sopra 45, e recupero dopo perdite elevate o un assalto maggiore.
+
+Il modello `predictClash` integra a 50 ms fuoco, perforazione, limite di vittime delle granate, arrivo progressivo delle file e riduzione del DPS durante le perdite. `planClash` cerca gli HP con 14 iterazioni; gli HP restano fissi dopo lo spawn. Armi temporanee prossime alla scadenza vengono escluse dalla previsione. I coefficienti per arma sono approssimazioni da tarare con il gioco reale; non promettono una quota esatta di vittime.
+
+La gaussiana precedente resta come inviluppo di pressione, senza scadenza letale. I rinforzi diventano meno frequenti sopra 40; alcune ricompense sono sostituite da armi temporanee. Le unità muoiono per collisioni e proiettili reali. Non ci sono cancellazioni per mantenere un contatore prefissato.
+
+## Cavalcavia e combattimento
+
+I gruppi in alto sono visibili, ma esclusi dal bersagliamento, dalle esplosioni, dai contatti e dal consumo della difesa fino all'atterraggio. La salute condivisa preserva anche i membri ancora in aria quando una parte della formazione è già colpibile. Le file atterrano sfalsate, poi l'intero gruppo avanza e si riordina normalmente. Pausa e reset riguardano anche ingresso e geometria.
+
+I colpi restano visibili fino a 160 unità. Il danno è suddiviso in cinque fasce relative alla gittata dell'arma: 100% fino a 0,5×, 55% fino a 0,75×, 20% fino a 1×, 4% fino a 1,5× e 0,5% oltre. Proiettili e granate usano la stessa funzione, anche nella previsione degli scontri. Il vecchio budget generico non limita più gli HP al piccolo valore nominale della fanteria. La regia degli incontri usa il nuovo modello predittivo.
+
+La raffica resta automatica. I giganti alleati non compaiono prima di 180 s e hanno almeno 180 s tra le opportunità. Costi e salvataggi delle armi restano quelli della revisione precedente.
+
+## Continuità del campo
+
+Fino a due formazioni aggiuntive di 8–20 fanti deboli avanzano a velocità 1,8, con distanza iniziale 49/61 nelle due corsie. Si controlla il rinnovo ogni quattro secondi, anticipandolo quando non restano nemici davanti; i gruppi aggiuntivi non bloccano gli incontri preparati. Esiste un limite di affollamento. Anche nelle finestre di recupero si vedono nemici in avvicinamento, senza aggiungere tiratori ai gruppi supplementari.
+
+## Verifica
+
+La revisione corrente passa 103 test. I test coprono anche continuità del campo (nessun vuoto di un secondo nel bot difensivo), fasce di danno, previsione, doppia corsia, immunità sopraelevata e atterraggio. Il controllo Chromium percorre la sequenza dalla home e verifica pausa e replay. Due script producono report locali: `encounter-sequence-sim.ts` per sette armi e due semi, `sequence-high-army-sim.ts` per quattro armi iniziando già a 50. Sono bot con una strategia nota, non misure di retention o prove di certificazione YouTube.
+
+Verifica della revisione precedente del 5 dicembre 2026: 100 test automatici, build Pages, flusso Chromium verticale e contenitore YouTube simulato. Nelle 14 corse da 240 s con partenza base, i bot mantengono in media circa 31–35 soldati, senza permanenza a 50. Nei quattro test con 50 iniziali e potenza livello 3, restano al massimo circa 22 s sui primi 120 s, con medie 35–40. Sono misure sui profili e sulle strategie degli script, non limiti imposti al gioco.
+
+## Archivio delle tarature precedenti
+
+### Contesto storico
 
 Implementazione originale, non una riproduzione degli algoritmi proprietari di Candy Crush. La ricerca pubblica su [simulazioni di strategie diverse in Candy Crush (KTH)](https://kth.diva-portal.org/smash/get/diva2%3A1231980/FULLTEXT01.pdf) motiva il confronto fra più giocatori simulati. Il [Director di Left 4 Dead, presentato da Michael Booth/Valve](https://cdn.akamai.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf), ispira l'alternanza di pressione e recupero: l'originale modula soprattutto il ritmo, mentre questo prototipo modifica anche numero, resistenza e percentuale di tiratori. Non attribuiamo a King o Valve la nostra formula o il nostro sistema di fortuna.
 

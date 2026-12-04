@@ -1,7 +1,7 @@
+import {UNLOCK_ORDER,weaponUnlocked,trialAvailable,nextWeapon,nextPurchase,TRIAL_SECONDS} from './career';
 import {languageMenu} from './language-menu';
-import {gateCopy} from './gate-presentation';
-import {WEAPONS,WEAPON_DURATION,RUN_WEAPON_COST,WEAPON_MODES,type WeaponMode} from './weapons';
-import {t,setLocale,getLocale,resolveLocale,troopCount,bindStaticText} from './i18n';
+import {WEAPONS,RUN_WEAPON_COST,WEAPON_MODES,type WeaponMode} from './weapons';
+import {t,setLocale,getLocale,resolveLocale,bindStaticText} from './i18n';
 import './style.css';
 import { Game, freshSave, upgradeCost } from './game';
 import { World } from './world';
@@ -15,11 +15,11 @@ const canvas = el<HTMLCanvasElement>('game');
 const game = new Game(freshSave());
 const combatAudio = new CombatAudio();
 let world: World;
-let selectedWeapon:WeaponMode|undefined;
+let selectedWeapon:WeaponMode|undefined;let selectedTrial=false;
 let loading = true, failedLoad = false, platformAudio = platform.audioEnabled(), toastTimer = 0;
 let audio: AudioContext | undefined;
 let systemPaused = false;
-let resultsPending=false,pressureNoticeUntil=0;
+let resultsPending=false;
 let renderFrame: () => void;
 let resetDelta = false;
 let focusBeforeSystemPause: HTMLElement | null = null;
@@ -44,24 +44,37 @@ function playCasino(kind:'bonus'|'multiplier'|'victory'|'click') {
   else combatAudio.reward(kind==='multiplier');
 }
 function toast(text: string, hurt = false, reward = false) { el('toast').textContent = text; el('toast').style.color = hurt ? '#ff967b' : reward ? '#ffdc7f' : '#9aefbd'; el('toast').classList.toggle('casino-reward',reward); el('toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el('toast').classList.remove('visible'), 950); }
+function careerGoal(){
+  const free=UNLOCK_ORDER.find(mode=>trialAvailable(game.save,mode));
+  if(free)return t('Prova {weapon} gratis per {n} s',{weapon:t(WEAPONS[free].label),n:TRIAL_SECONDS});
+  const purchase=nextPurchase(game.save);
+  if(purchase)return t('Mancano {n} monete per {weapon}',{n:purchase.missing,weapon:t(WEAPONS[purchase.mode].label)});
+  const next=nextWeapon(game.save);
+  return next?t('Prossimo sblocco: {weapon} · {n} corse da 30 s',{weapon:t(WEAPONS[next].label),n:UNLOCK_ORDER.indexOf(next)+1-game.save.completedRuns}):t('Tutte le armi sbloccate. Prova una nuova strategia!');
+}
 function updateMenu() {
-  const s = game.save;
+  const s = game.save,first=!s.tutorialComplete&&s.completedRuns===0;
+  el('home').classList.toggle('first-run',first);document.body.classList.toggle('first-run-home',first&&game.phase==='ready');
+  el('career-goal').textContent=first?t('Muovi la squadra. Lo sparo è automatico.'):careerGoal();
   for(const mode of ['base',...WEAPON_MODES] as const){
     const button=el<HTMLButtonElement>('weapon-'+mode),selected=(selectedWeapon??'base')===mode;
-    button.disabled=loading||(mode!=='base'&&s.coins<RUN_WEAPON_COST[mode]);
+    const unlocked=mode==='base'||weaponUnlocked(s,mode),free=mode!=='base'&&trialAvailable(s,mode);
+    button.hidden=mode!=='base'&&!unlocked&&mode!==nextWeapon(s);
+    button.disabled=loading||!unlocked||(mode!=='base'&&!free&&s.coins<RUN_WEAPON_COST[mode]);
+    button.classList.toggle('locked',!unlocked);button.classList.toggle('trial',free);
     button.setAttribute('aria-pressed',String(selected));
     button.querySelector('b')!.textContent=mode==='base'?t('Blaster base'):t(WEAPONS[mode].label);
     button.querySelector('small')!.textContent=mode==='base'?t('Gratis'):t(WEAPONS[mode].detail);
-    button.querySelector('strong')!.textContent=mode==='base'?'✦ 0':`✦ ${RUN_WEAPON_COST[mode]}`;
+    button.querySelector('strong')!.textContent=mode==='base'?'✦ 0':!unlocked?t('SBLOCCO · {n} CORSE',{n:UNLOCK_ORDER.indexOf(mode)+1}):free?t('PROVA GRATIS · {n} s',{n:TRIAL_SECONDS}):`✦ ${RUN_WEAPON_COST[mode]}`;
   }
-  el('armory-note').textContent=t('Vale per una corsa. Paghi quando inizi.');
-  if(!loading)el('play-label').textContent=selectedWeapon?t('ACQUISTA E INIZIA · {n}',{n:RUN_WEAPON_COST[selectedWeapon]}):t('INIZIA LA CORSA');
+  el('armory-note').textContent=t('Vale per una corsa. Paghi quando inizi.')+' '+t('Sblocchi: {n}/6 · corse ≥30 s',{n:Math.min(6,s.completedRuns)});
+  if(!loading)el('play-label').textContent=selectedWeapon?(selectedTrial?t('PROVA GRATIS · {n} s',{n:TRIAL_SECONDS}):t('ACQUISTA E INIZIA · {n}',{n:RUN_WEAPON_COST[selectedWeapon]})):t(first?'GIOCA':'INIZIA LA CORSA');
   el('coins').textContent = String(s.coins); el('level-label').textContent = t('ENDLESS');
   el('army-tier').textContent = t('{n} truppe iniziali',{n:startingArmy(s.army)}); el('power-tier').textContent = t('Danno livello {n}',{n:s.power+1});
   for (const kind of ['army', 'power'] as const) {const capped=kind==='army'&&startingArmy(s.army)>=ARMY_CAP;el(kind + '-cost').textContent=capped?t('MAX'):String(upgradeCost(s[kind]));el<HTMLButtonElement>('upgrade-' + kind).disabled=loading||capped||s.coins<upgradeCost(s[kind]);}
   el('best-time').textContent=clockTime(s.bestTime);el('best-wave').textContent=String(s.bestWave);el('best-kills').textContent=String(s.best);
   el('stage-detail').textContent=t('Difendi entrambe le corsie. Spara ai power-up per sbloccarli.');
-  el('sound').textContent = s.sound ? '♪' : '♫̸'; el('sound').setAttribute('aria-label', s.sound ? t('Disattiva audio') : t('Attiva audio')); el('sound').setAttribute('aria-pressed', String(s.sound));
+  el('sound-icon').textContent = s.sound ? '♪' : '♫̸'; el('sound-label').textContent=t(s.sound?'Disattiva audio':'Attiva audio'); el('sound').setAttribute('aria-label', s.sound ? t('Disattiva audio') : t('Attiva audio')); el('sound').setAttribute('aria-pressed', String(s.sound));
 }
 function clockTime(seconds:number){return `${Math.floor(seconds/60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`;}
 async function save() {
@@ -76,36 +89,65 @@ function start() {
   if (failedLoad) { void load(); return; }
   if (loading || systemPaused) return;
   languagePicker.close(false);
-  if(!game.start(selectedWeapon)){toast(t('Monete insufficienti'),true);return;}
-  selectedWeapon=undefined;updateMenu();void save();
-  void unlockAudio().then(()=>{if(game.phase==='playing')playCasino('click');}); el('home').hidden = true; el('footer').hidden = true; el('hud').hidden = false; el('pause').hidden = false; el('play-hint').hidden = false; el('maneuver').hidden = false;el('lane-controls').hidden=false; document.body.classList.add('playing'); canvas.focus();
-  el('mission').textContent = t('ONDATA 1');el('wave-status').textContent=t('CORSA ENDLESS');
+  if(!game.start(selectedWeapon,{guided:!game.save.tutorialComplete,trial:selectedTrial,choreographed:true})){toast(t('Monete insufficienti'),true);return;}
+  selectedWeapon=undefined;selectedTrial=false;updateMenu();void save();
+  void unlockAudio().then(()=>{if(game.phase==='playing')playCasino('click');}); el('home').hidden = true; el('footer').hidden = true; el('hud').hidden = false;el('pause').hidden = false; el('lane-controls').hidden=false; document.body.classList.add('playing'); canvas.focus();
 }
-function pause() { if (!systemPaused && game.phase === 'playing') { game.phase = 'paused'; keys.clear(); pointer = null; el('pause-screen').hidden = false; syncAudio(); } }
-function resume() { if (!systemPaused && game.phase === 'paused') { game.phase = 'playing'; el('pause-screen').hidden = true; syncAudio(); } }
+let settingsFocus:HTMLElement|null=null;
+function openSettings(){
+  if(systemPaused||loading||!['ready','playing','paused'].includes(game.phase))return;
+  settingsFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  if(game.phase==='playing'){game.phase='paused';keys.clear();pointer=null;syncAudio();}
+  el('pause-screen').hidden=false;el('quit').hidden=game.phase==='ready';
+  el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');
+  el('home').inert=true;document.querySelector<HTMLElement>('.topbar')!.inert=true;
+  el('settings-close').focus({preventScroll:true});
+}
+function pause(){if(game.phase==='playing')openSettings();}
+function resume(){
+  if(systemPaused)return;
+  languagePicker.close(false);el('pause-screen').hidden=true;
+  el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
+  if(game.phase==='paused'){game.phase='playing';resetDelta=true;syncAudio();canvas.focus();}
+  else settingsFocus?.focus({preventScroll:true});
+}
 function home() {
   if(systemPaused)return;
   if(game.phase==='playing'||game.phase==='paused'){game.finish();void save();}
-  resultsPending=false;pressureNoticeUntil=0;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
-  el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('play-hint').hidden=true;el('maneuver').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;
+  el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;languagePicker.close(false);
+  resultsPending=false;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
+  el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;
   document.body.classList.remove('playing');updateMenu();
 }
 function results() {
   el('result-eyebrow').textContent=game.newRecord?t('NUOVO RECORD'):t('CORSA TERMINATA');
   el('result-title').innerHTML=clockTime(game.elapsed)+'<span>!</span>';
-  el('result-description').textContent=t(game.endReason)||t('Ondata {wave} · {kills} eliminati. Potenzia la squadra e supera il tuo record.',{wave:game.wave,kills:game.kills});
   el('reward').textContent='+'+game.earned;el('result-kills').textContent=String(game.kills);el('result-medal').textContent=game.newRecord?'✦':'⌖';
-  el('result').hidden=false;el('pause').hidden=true;el('play-hint').hidden=true;el('maneuver').hidden=true;el('lane-controls').hidden=true;updateMenu();void save();combatAudio.stop();if(game.newRecord&&game.elapsed>=20)playCasino('victory');
+
+  el('result-best').textContent=t('RECORD: {time}',{time:clockTime(game.save.bestTime)});
+  el('result-goal').textContent=careerGoal();
+  el('hud').hidden=true;el('result').hidden=false;el('pause').hidden=true;el('lane-controls').hidden=true;updateMenu();void save();combatAudio.stop();if(game.newRecord&&game.elapsed>=20)playCasino('victory');
 }
 
 let languagePaused=false;
 const languagePicker=languageMenu(code=>{
   if(loading||systemPaused)return;
-  setLocale(code);game.save.locale=getLocale();translateStatic();updateMenu();world.refreshLanguage();void save();
+  setLocale(code);game.save.locale=getLocale();translateStatic();updateMenu();el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');world.refreshLanguage();void save();
 },open=>{
   if(open&&game.phase==='playing'){languagePaused=true;game.phase='paused';keys.clear();pointer=null;syncAudio();}
   else if(!open&&languagePaused){languagePaused=false;if(game.phase==='paused'&&!systemPaused){game.phase='playing';resetDelta=true;syncAudio();}}
 });
+el('settings').addEventListener('click',openSettings);
+el('settings-close').addEventListener('click',resume);
+el('pause-screen').addEventListener('click',event=>{if(event.target===el('pause-screen'))resume();});
+el('pause-screen').addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const buttons=Array.from(el('pause-screen').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')).filter(b=>b.getClientRects().length>0);
+  const first=buttons[0],last=buttons.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+});
+el('retry').addEventListener('click',()=>{home();start();});
 el('play').addEventListener('click', start); el('pause').addEventListener('click', pause); el('resume').addEventListener('click', resume); el('quit').addEventListener('click', home); el('continue').addEventListener('click', home);
 document.querySelector('.brand')?.addEventListener('click', event => { event.preventDefault(); if(game.phase==='playing')pause(); else if(!loading)home(); });
 el('sound').addEventListener('click', () => { if(loading || systemPaused)return; game.save.sound = !game.save.sound; void unlockAudio().then(()=>playCasino('click')); syncAudio(); updateMenu(); void save(); });
@@ -115,10 +157,10 @@ for(const kind of ['army', 'power'] as const) el('upgrade-' + kind).addEventList
 });
 for(const mode of ['base',...WEAPON_MODES] as const)el('weapon-'+mode).addEventListener('click',()=>{
   if(loading||systemPaused||game.phase!=='ready')return;
-  if(mode!=='base'&&game.save.coins<RUN_WEAPON_COST[mode])return;
-  selectedWeapon=mode==='base'?undefined:mode;updateMenu();
+  if(mode!=='base'&&(!weaponUnlocked(game.save,mode)||(!trialAvailable(game.save,mode)&&game.save.coins<RUN_WEAPON_COST[mode])))return;
+  selectedWeapon=mode==='base'?undefined:mode;selectedTrial=mode!=='base'&&trialAvailable(game.save,mode);updateMenu();
 });
-for(const [id,lane] of [['lane-left',-1],['lane-right',1],['gate-left',-1],['gate-right',1]] as const)el(id).addEventListener('click',()=>{if(!systemPaused&&game.phase==='playing')game.selectLane(lane);});
+for(const [id,lane] of [['lane-left',-1],['lane-right',1]] as const)el(id).addEventListener('click',()=>{if(!systemPaused&&game.phase==='playing')game.selectLane(lane);});
 canvas.addEventListener('pointerdown', event => { if(systemPaused || game.phase !== 'playing' || pointer!==null)return; pointer = event.pointerId; lastPointerX = event.clientX; lastPointerY = event.clientY; canvas.setPointerCapture(event.pointerId);game.selectLane(event.clientX<canvas.clientWidth/2?-1:1); });
 canvas.addEventListener('pointermove', event => { if(systemPaused || pointer !== event.pointerId || game.phase !== 'playing')return; const dx=event.clientX-lastPointerX;if(Math.abs(dx)>12){game.selectLane(dx<0?-1:1);lastPointerX=event.clientX;} game.targetOffset = Math.max(-MANEUVER_BACK, Math.min(MANEUVER_FORWARD, game.targetOffset - (event.clientY - lastPointerY) * world.inputDepth / canvas.clientHeight)); lastPointerY = event.clientY; });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
@@ -162,48 +204,39 @@ try {
       const vertical = Number(keys.has('arrowup') || keys.has('w')) - Number(keys.has('arrowdown') || keys.has('s'));
       if(vertical)game.targetOffset=Math.max(-MANEUVER_BACK,Math.min(MANEUVER_FORWARD,game.targetOffset+vertical*MANEUVER_SPEED*dt));
       game.update(dt);
-      el('maneuver-dot').style.bottom=`${(game.offset+MANEUVER_BACK)/(MANEUVER_FORWARD+MANEUVER_BACK)*100}%`;
-      el('maneuver').classList.toggle('at-limit',Math.abs(game.offset+MANEUVER_BACK)<.05||Math.abs(game.offset-MANEUVER_FORWARD)<.05);
       el('lane-left').classList.toggle('selected',game.targetX<0);el('lane-right').classList.toggle('selected',game.targetX>0);
-      el('army').textContent=String(game.soldiers);el('kills').textContent=String(game.kills);el('progress').style.width=Math.round(game.gateProgress*100)+'%';el('progress-label').textContent=clockTime(game.elapsed);el('mission').textContent=t('ONDATA {n}',{n:game.wave});
-      el('play-hint').hidden=game.elapsed>8;
-      if(game.elapsed>pressureNoticeUntil){const foe=game.enemies[0];el('wave-status').textContent=foe?`${foe.boss?t('GIGANTE'):t('NEMICI')} · ${foe.lane<0?t('SINISTRA'):t('DESTRA')}`:t('SCEGLI IL PROSSIMO PORTALE');el('wave-status').classList.toggle('danger',!!foe?.boss);}
+      el('army').textContent=String(game.soldiers);el('kills').textContent=String(game.kills);el('progress-label').textContent=clockTime(game.elapsed);
+      el('army-stat').setAttribute('aria-label',`${t('TRUPPE / 50')}: ${game.soldiers}`);
+      el('kills-stat').setAttribute('aria-label',`${t('ELIMINATI')}: ${game.kills}`);
+      el('defense-status').setAttribute('aria-label',t('DIFESA · {n}/1',{n:game.defense}));
+      el('defense-status').classList.toggle('critical',game.defense===0);
+      el('defense-status').querySelectorAll('svg').forEach((icon,i)=>icon.classList.toggle('empty',i>=game.defense));
     }
-    const upcoming=game.gates.find(g=>!g.passed);
-    el('gate-preview').hidden=game.phase!=='playing'||!upcoming||upcoming.distance-game.playerDistance>22;
-    if(upcoming)for(const [id,lane,choice] of [['gate-left',-1,upcoming.left],['gate-right',1,upcoming.right]] as const){
-      const button=el<HTMLButtonElement>(id),copy=gateCopy(choice,game.soldiers);
-      button.querySelector('b')!.textContent=copy.title;button.querySelector('span')!.textContent=copy.cost;button.querySelector('small')!.textContent=copy.detail;
-      button.className=(choice.weapon??'recruits')+(game.targetX*lane>0?' selected':'')+(copy.unavailable?' unavailable':'');
-      button.setAttribute('aria-label',`${t(lane<0?'Corsia sinistra':'Corsia destra')}: ${copy.title}, ${copy.cost}, ${copy.detail}`);
-    }
-    el('giant-status').hidden=game.phase!=='playing'||!game.giantActive;
-    if(game.giantActive)el('giant-status').textContent=t('GIGANTE')+' · '+t('{n} s',{n:game.giantSeconds});
-    const weapon=game.activeWeapon;el('weapon-status').hidden=game.phase!=='playing'||!weapon;
-    if(weapon){const label=t(WEAPONS[weapon].label)+' · '+(game.weaponSeconds>0?t('{n} s',{n:game.weaponSeconds}):t('Questa corsa'));if(el('weapon-status').textContent!==label)el('weapon-status').textContent=label;}
-    let frameLoss=0,weaponGate=false;
+    let frameLoss=0;
     for(const event of game.events){
       const z=event.distance-game.distance+3;
-      if(event.type==='wave'){if(audioAllowed()&&event.text==='GIGANTE IN ARRIVO')combatAudio.warning();el('wave-status').textContent=t(event.text??'');el('wave-status').classList.toggle('danger',event.text==='ASSALTO ELITE'||event.text==='GIGANTE IN ARRIVO');}
-      else if(event.type==='pressure'){if(audioAllowed())combatAudio.warning();pressureNoticeUntil=game.elapsed+1.6;el('wave-status').textContent=t(event.text??'');el('wave-status').classList.add('danger');toast('⚠ '+t('FUOCO DI SBARRAMENTO'),true);}
+      if(event.type==='wave'||event.type==='pressure'){if(audioAllowed()&&(event.type==='pressure'||event.text==='GIGANTE IN ARRIVO'))combatAudio.warning();}
       else if(event.type==='enemy-shot'){world.burst(event.x,z,'red',2);if(audioAllowed()&&(platform.cloud||!document.hidden))combatAudio.enemyShoot();}
       else if(event.type==='muzzle'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);}
       else if(event.type==='shot'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);if(audioAllowed() && (platform.cloud || !document.hidden))combatAudio.shoot();}
       else if(event.type==='gate'){
-        if(event.weapon){weaponGate=true;toast(event.rejected?t('SOLDATI INSUFFICIENTI'):`${t(WEAPONS[event.weapon].label)} · ${t('{n} s',{n:WEAPON_DURATION})} · −${troopCount(-(event.gain??0))}`,!!event.rejected,!event.rejected);if(!event.rejected){world.burst(event.x,z,'yellow',20);playCasino('bonus');}continue;}
-        const gained=event.gain??0;toast(gained>0?`✦ ${event.text} · +${troopCount(gained)}`:t('SQUADRA COMPLETA · 50 TRUPPE'),false,gained>0);world.burst(event.x,z,'yellow',20);playCasino(event.multiplier?'multiplier':'bonus');}
+        if(!event.rejected){world.burst(event.x,z,(event.gain??0)<0?'red':'blue',16);playCasino(event.multiplier?'multiplier':'bonus');}}
       else if(event.type==='hit'){world.burst(event.x,z,'cyan',3);if(audioAllowed())combatAudio.impact();}
-      else if(event.type==='obstacle'){toast(t(event.text??''),true);world.burst(event.x,z,'red',18);}
-      else if(event.type==='airdrop'){pressureNoticeUntil=game.elapsed+3;el('wave-status').textContent=t(event.text??'');el('wave-status').classList.add('danger');toast(t(event.text??''),true);if(audioAllowed())combatAudio.warning();}
-      else if(event.type==='drop-land'){world.burst(event.x,z,'yellow',4);}
+      else if(event.type==='obstacle'){world.burst(event.x,z,'red',18);}
+      else if(event.type==='tutorial'){void save();}
+      else if(event.type==='ability'){world.burst(event.x,z,'yellow',20);playCasino('bonus');}
+      else if(event.type==='breach'){world.burst(event.x,z,'red',6);if(audioAllowed())combatAudio.warning();}
+      else if(event.type==='airdrop'){if(audioAllowed())combatAudio.warning();}
+      else if(event.type==='crate-break'){world.breakCrate(event.x,z);}
+      else if(event.type==='drop-land'||event.type==='entry-land'){world.burst(event.x,z,'yellow',4);}
       else if(event.type==='drop-contact'&&event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'red',3);}
-      else if(event.type==='powerup'){toast(t(event.text??''),false,true);world.burst(event.x,z,'yellow',16);playCasino('bonus');}
+      else if(event.type==='powerup'){world.burst(event.x,z,'yellow',16);playCasino('bonus');}
       else if(event.type==='explosion'){world.explosion(event.x,z);if(!event.silent&&audioAllowed())combatAudio.explosion();}
       else if(event.type==='kill'){if(event.victim)world.launchEnemy(event.victim.id,event.x,z,event.victim.scale,event.victim.blastX,event.victim.blastDistance-game.distance+3);else if(event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'red',3);}}
       else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'red',2);}
       else if(event.type==='end'){resultsPending=true;combatAudio.stop();}
     }
-    if(frameLoss){if(!weaponGate)toast(`−${troopCount(frameLoss)}`,true);if(audioAllowed())combatAudio.impact(true);}
+    if(frameLoss&&audioAllowed())combatAudio.impact(true);
     combatAudio.music(game.phase==='playing'&&audioAllowed()&&(platform.cloud||!document.hidden),Math.min(1,game.enemies.length/40+(game.enemies.some(e=>e.boss)?.5:0)+game.soldiers/150));
     game.events=[];world.update(game.phase==='paused'?0:dt,time);document.body.classList.toggle('fighting-giant',world.healthBars.size>0);world.scene.render();if(resultsPending&&!world.squad.pendingLosses){resultsPending=false;results();}if(first){first=false;platform.firstFrame();void load();}
   };

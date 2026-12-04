@@ -18,7 +18,7 @@ export function languageMenu(onSelect:(code:string)=>void,onToggle:(open:boolean
  function open(){if(button.disabled)return;menu.hidden=false;button.setAttribute('aria-expanded','true');onToggle(true);options.find(o=>o.dataset.locale===getLocale())?.focus();}
  button.addEventListener('click',()=>menu.hidden?open():close());
  root.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!menu.hidden){event.preventDefault();event.stopPropagation();close();return;}
+  if(event.key==='Escape'&&!menu.hidden){event.stopPropagation();close();return;}
   if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
    event.preventDefault();event.stopPropagation();if(menu.hidden){open();return;}
    const index=options.indexOf(document.activeElement as HTMLButtonElement);

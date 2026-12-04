@@ -6,7 +6,7 @@ export type SpawnContext={
  army:number;readyArmy:number;power:number;runWeapon?:WeaponMode;weapon?:WeaponMode;weaponRemaining:number;
  giantRemaining:number;elapsed:number;distance:number;progress:number;accuracy:number;recentLosses:number;
  gates:readonly {distance:number;passed:boolean;left:GateChoice;right:GateChoice}[];
- powerups:readonly {distance:number;lane:Lane;hp:number;collected:boolean;reward:'troops'|'heavy'|'giant'}[];
+ powerups:readonly {distance:number;lane:Lane;hp:number;collected:boolean;reward:'troops'|'heavy'|'giant'|'grenade'}[];
 };
 export type SpawnForecast={army:number;expectedArmy:number;horizon:number;baseDps:number;expectedDps:number;bonusRatio:number;crateSeconds:number;incomingAid:number;recentLosses:number;progress:number;targetArmy:number};
 export function weaponDps(army:number,power:number,weapon?:WeaponMode){
@@ -35,7 +35,7 @@ export function forecastSpawn(plan:WavePlan,state:SpawnContext):SpawnForecast{
   const work=crate.hp/(4*Math.max(.1,baseDps));crateSeconds+=Math.min(horizon,work);
   const at=gap/PLAYER_SPEED;
   if(at>horizon||work+.35>at)continue;
-  rewards.push({at:at+(crate.reward==='troops'?1.2:0),troops:crate.reward==='troops'?5:0,weapon:crate.reward==='heavy'?'heavy':undefined,giant:crate.reward==='giant',duration:crate.reward==='heavy'?8:20,confidence:crate.hp>0?.4:.7});
+  rewards.push({at:at+(crate.reward==='troops'?1.2:0),troops:crate.reward==='troops'?5:0,weapon:crate.reward==='heavy'||crate.reward==='grenade'?crate.reward:undefined,giant:crate.reward==='giant',duration:crate.reward==='heavy'?8:20,confidence:crate.hp>0?.4:.7});
  }
  const steps=Math.max(1,Math.ceil(horizon/.25));
  for(let i=0;i<steps;i++){

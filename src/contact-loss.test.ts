@@ -17,9 +17,9 @@ test('each enemy contact removes one distinct visible soldier, once per enemy',(
  assert.equal(g.enemies.length,0);assert.equal(g.troops.units.length,7);
  g.events=[];g.update(.01);assert.equal(g.soldiers,7);assert.ok(!g.events.some(e=>e.type==='hurt'));
 });
-test('contact can kill the final soldier immediately despite the early survival reserve',()=>{
+test('contact can kill the final soldier immediately without a hidden survival reserve',()=>{
  for(const army of [1,3,7]){
-  const g=contact(army,army+2);assert.ok(g.director.pacing(0).reserve>0);g.update(.01);
+  const g=contact(army,army+2);assert.equal(g.director.pacing(0).reserve,0);g.update(.01);
   assert.equal(g.soldiers,0);assert.equal(g.phase,'lost');assert.equal(g.stats.contacts,army);
   assert.equal(g.events.filter(e=>e.type==='hurt').length,army);assert.equal(g.events.filter(e=>e.type==='end').length,1);
   const runs=g.save.runs;g.update(.01);assert.equal(g.save.runs,runs);

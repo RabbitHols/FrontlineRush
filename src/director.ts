@@ -22,8 +22,6 @@ export class Director {
   }
   gate(army:number,seconds=0):{left:GateChoice;right:GateChoice;lucky:boolean}{
     const index=this.gateCount++;
-    const pacing=this.pacing(seconds);
-    if(pacing.finale)return {left:{op:'+',value:2},right:{op:'+',value:3},lucky:false};
     const lucky=this.sinceLucky>=5||this.random()<.14;this.sinceLucky=lucky?0:this.sinceLucky+1;
     const aid=army<16?3:0;
     const add={op:'+',value:Math.round(5+this.random()*3+aid)};

@@ -2,19 +2,20 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,freshSave} from './game';
 function isolated(){const g=new Game(freshSave(),42);g.start();g.enemies=[];g.formations.clear();g.gates=[];g.obstacles=[];g.powerups=[];g.shotTimer=999;Object.defineProperty(g,'spawnWave',{value:()=>{}});Object.defineProperty(g,'nextPowerup',{value:Infinity,writable:true});return g;}
-test('crates count down from 50, block bullets, unlock at zero and require collection',()=>{
+test('crates count down from 50, block bullets, break at zero and grant their reward exactly once',()=>{
  const g=isolated(),crate={id:100,lane:1 as const,distance:10,hp:50,maxHp:50,reward:'giant' as const,collected:false};g.powerups=[crate];
  const fire=(damage:number)=>{g.bullets=[{id:500,x:2.35,lane:1,distance:9.4,damage,dead:false}];g.update(.05);};
  fire(10);assert.equal(crate.hp,10);assert.equal(g.bullets.length,0);assert.equal(g.giantActive,false);
- fire(3);assert.equal(crate.hp,0);assert.equal(g.giantActive,false);
+ fire(3);assert.equal(crate.hp,0);assert.equal(crate.collected,true);assert.equal(g.giantActive,true);assert.equal(g.events.filter(e=>e.type==='crate-break').length,1);
+ const expiry=g.giantUntil;fire(10);assert.equal(g.giantUntil,expiry);assert.equal(g.events.filter(e=>e.type==='powerup').length,1);
  g.distance=9;g.update(.01);assert.equal(g.giantActive,true);assert.equal(g.giantSeconds,20);assert.ok(g.events.some(e=>e.type==='powerup'));
  const until=g.giantUntil;g.phase='paused';g.update(1);assert.equal(g.giantUntil,until);g.elapsed=until;assert.equal(g.giantActive,false);g.reset();assert.equal(g.giantActive,false);
 });
 test('locked crates cannot be collected and do not damage troops',()=>{
  const g=isolated();g.powerups=[{id:100,lane:1,distance:1,hp:50,maxHp:50,reward:'troops',collected:false}];g.update(.01);assert.equal(g.soldiers,12);assert.equal(g.powerups[0].collected,false);
 });
-test('an enemy passing in the unguarded lane loses the run even during protection',()=>{
- const g=new Game(freshSave(),42);g.start();g.gates=[];g.powerups=[];g.shotTimer=999;const group=g.formations.get(1)!;group.lane=-1;group.distance=-2;group.speed=0;g.enemies.forEach(e=>{e.lane=-1;e.shooter=false;});g.update(.01);assert.equal(g.phase,'lost');assert.match(g.endReason,/superato/);assert.equal(g.soldiers,0);
+test('a passing group immediately ends the run without deleting allied troops',()=>{
+ const g=new Game(freshSave(),42);g.start();g.gates=[];g.powerups=[];g.shotTimer=999;const group=g.formations.get(1)!;group.lane=-1;group.distance=-2;group.speed=0;g.enemies.forEach(e=>{e.lane=-1;e.shooter=false;});g.update(.01);assert.equal(g.phase,'lost');assert.equal(g.defense,0);assert.equal(g.soldiers,12);
 });
 test('eligible massive encounter includes infantry, a giant, and an earlier giant crate',()=>{
  const g=new Game(freshSave(),42);g.start();g.elapsed=180;g.wave=3;g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];
