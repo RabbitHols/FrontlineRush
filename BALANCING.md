@@ -1,3 +1,33 @@
+# Round con acquisti — prototipo locale corrente
+
+La home usa `rounds:true`. La taratura di difficoltà e durata è affidata al playtest dell'utente. Non si applica una scadenza gaussiana o una quota obbligatoria di perdite.
+
+## Parametri iniziali
+
+In `src/rounds.ts`, con round n a partire da 1:
+- Gruppi: min(8, 5 + floor(n/3)).
+- Fanti: min(65, 13 + 3(n−1)); ultimi due gruppi ×1,25.
+- HP per fante: 1,15 × (1 + 0,19(n−1)), moltiplicati per la forza iniziale permanente della squadra, calcolata una sola volta.
+- Velocità: min(4, 2,4 + 0,12(n−1)); il percorso di spawn conserva anche il limite generale di velocità.
+- Tiratori: min(3, 1 + floor(n/4)).
+- Dal round 3, penultimo gruppo dal cavalcavia; round multipli di 4, gigante finale con scorta.
+
+Gli HP sono indipendenti dagli acquisti della corsa. L'intensità decade di 0,12/s e sale per perdite e nemici entro 14 unità. Influenza solo intervalli e distanza dei nuovi arrivi. Nessun rinforzo aggiuntivo viene generato mentre un nemico a terra è entro 18 unità. I tempi non sono un countdown rigido: terminati i gruppi, i colpi e i premi, si passa al negozio.
+
+## Economia della corsa
+
+Premio round: 30 + 4n + min(12, floor(eliminazioni/8)). Una sola spesa per negozio: rinforzi/protezione 20+3n, danno 24+4n, arma 32+4n. Si può risparmiare senza acquistare. Danno +15% della base per acquisto, protezione contro tre proiettili, arma fino a sostituzione/fine corsa. Portafoglio e potenziamenti temporanei si azzerano al reset; non vengono scritti nel salvataggio permanente.
+
+## Verifica e fonti
+
+Test logici su avanzamento, acquisti atomici, fondi insufficienti, indipendenza degli HP, protezione, reset e sconfitta. Controllo UI `scripts/round-shop-check.mjs`. Il playtest umano deciderà i coefficienti; i numeri dello storico qui sotto non descrivono questa modalità.
+
+Ispirazione di design, senza importare codice esterno: [Brotato mobile](https://apps.apple.com/us/app/brotato-premium/id1668755109), [Mindustry SpawnGroup](https://github.com/Anuken/Mindustry/blob/master/core/src/mindustry/game/SpawnGroup.java), [AI Director di Valve](https://cdn.cloudflare.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf). Schema acquisti, crescita separata di quantità/resistenza e adattamento del ritmo; valori e implementazione sono specifici di questo progetto.
+
+---
+
+# Archivio delle regie precedenti (non attive dalla home)
+
 # Endless: incontri e cavalcavia — revisione corrente
 
 ## Sequenza e pressione

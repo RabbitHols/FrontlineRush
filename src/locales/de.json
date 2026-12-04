@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "Dein Trupp wurde besiegt. Nutze die Salve oder wechsle die Spur, um Zusammenstöße zu vermeiden.",
   "Sblocchi: {n}/6 · corse ≥30 s": "Freigeschaltet: {n}/6 · Läufe ≥30 s",
   "Impostazioni": "Einstellungen",
-  "Chiudi": "Schließen"
+  "Chiudi": "Schließen",
+  "ONDATE": "WELLEN",
+  "Combatti. Potenzia. Riparti.": "Kämpfen. Aufrüsten. Weiter.",
+  "Risparmia e continua": "Sparen und weiter",
+  "Monete della corsa: {n}": "Münzen dieser Runde: {n}",
+  "Protezione": "Schutz",
+  "Arma per questa corsa": "Waffe für diesen Lauf",
+  "+{n} soldati": "+{n} Soldaten",
+  "Blocca {n} proiettili": "Blockt {n} Projektile",
+  "+{n}% danno base": "+{n}% Grundschaden",
+  "Supera le ondate.": "Überstehe die Wellen.",
+  "Scegli il prossimo potenziamento.": "Wähle deine nächste Verbesserung."
 }

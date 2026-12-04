@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "部隊が全滅した。スペシャルやレーン変更で衝突を避けよう。",
   "Sblocchi: {n}/6 · corse ≥30 s": "解放：{n}/6 · 30秒以上プレイ",
   "Impostazioni": "設定",
-  "Chiudi": "閉じる"
+  "Chiudi": "閉じる",
+  "ONDATE": "ウェーブ",
+  "Combatti. Potenzia. Riparti.": "戦って、強化して、再出発。",
+  "Risparmia e continua": "貯めて続行",
+  "Monete della corsa: {n}": "今回のコイン：{n}",
+  "Protezione": "防護",
+  "Arma per questa corsa": "今回の武器",
+  "+{n} soldati": "兵士+{n}人",
+  "Blocca {n} proiettili": "弾を{n}発防ぐ",
+  "+{n}% danno base": "基礎ダメージ+{n}%",
+  "Supera le ondate.": "ウェーブを生き抜こう。",
+  "Scegli il prossimo potenziamento.": "次の強化を選ぼう。"
 }

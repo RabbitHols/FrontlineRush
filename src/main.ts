@@ -69,11 +69,11 @@ function updateMenu() {
   }
   el('armory-note').textContent=t('Vale per una corsa. Paghi quando inizi.')+' '+t('Sblocchi: {n}/6 · corse ≥30 s',{n:Math.min(6,s.completedRuns)});
   if(!loading)el('play-label').textContent=selectedWeapon?(selectedTrial?t('PROVA GRATIS · {n} s',{n:TRIAL_SECONDS}):t('ACQUISTA E INIZIA · {n}',{n:RUN_WEAPON_COST[selectedWeapon]})):t(first?'GIOCA':'INIZIA LA CORSA');
-  el('coins').textContent = String(s.coins); el('level-label').textContent = t('ENDLESS');
+  el('coins').textContent = String(s.coins); el('level-label').textContent = t('ONDATE');
   el('army-tier').textContent = t('{n} truppe iniziali',{n:startingArmy(s.army)}); el('power-tier').textContent = t('Danno livello {n}',{n:s.power+1});
   for (const kind of ['army', 'power'] as const) {const capped=kind==='army'&&startingArmy(s.army)>=ARMY_CAP;el(kind + '-cost').textContent=capped?t('MAX'):String(upgradeCost(s[kind]));el<HTMLButtonElement>('upgrade-' + kind).disabled=loading||capped||s.coins<upgradeCost(s[kind]);}
   el('best-time').textContent=clockTime(s.bestTime);el('best-wave').textContent=String(s.bestWave);el('best-kills').textContent=String(s.best);
-  el('stage-detail').textContent=t('Difendi entrambe le corsie. Spara ai power-up per sbloccarli.');
+  el('stage-detail').textContent=t('Combatti. Potenzia. Riparti.');
   el('sound-icon').textContent = s.sound ? '♪' : '♫̸'; el('sound-label').textContent=t(s.sound?'Disattiva audio':'Attiva audio'); el('sound').setAttribute('aria-label', s.sound ? t('Disattiva audio') : t('Attiva audio')); el('sound').setAttribute('aria-pressed', String(s.sound));
 }
 function clockTime(seconds:number){return `${Math.floor(seconds/60).toString().padStart(2,'0')}:${Math.floor(seconds%60).toString().padStart(2,'0')}`;}
@@ -89,34 +89,72 @@ function start() {
   if (failedLoad) { void load(); return; }
   if (loading || systemPaused) return;
   languagePicker.close(false);
-  if(!game.start(selectedWeapon,{guided:!game.save.tutorialComplete,trial:selectedTrial,choreographed:true})){toast(t('Monete insufficienti'),true);return;}
+  if(!game.start(selectedWeapon,{guided:!game.save.tutorialComplete,trial:selectedTrial,rounds:true})){toast(t('Monete insufficienti'),true);return;}
   selectedWeapon=undefined;selectedTrial=false;updateMenu();void save();
   void unlockAudio().then(()=>{if(game.phase==='playing')playCasino('click');}); el('home').hidden = true; el('footer').hidden = true; el('hud').hidden = false;el('pause').hidden = false; el('lane-controls').hidden=false; document.body.classList.add('playing'); canvas.focus();
 }
+function renderRoundShop(){
+  el('round-shop-title').textContent=t('ONDATA {n}',{n:game.round})+' ✓';
+  el('round-earned').textContent=`+${game.roundLastReward} ✦`;
+  el('round-wallet').textContent=`✦ ${game.roundCoins}`;
+  el('round-wallet').setAttribute('aria-label',t('Monete della corsa: {n}',{n:game.roundCoins}));
+  el('round-offers').replaceChildren();
+  for(const offer of game.shopOffers){
+    const button=document.createElement('button');button.className='round-offer';button.dataset.offer=offer.id;
+    button.disabled=game.roundCoins<offer.price;
+    const art=document.createElement(offer.weapon?'img':'span');art.className='round-offer-art';
+    if(art instanceof HTMLImageElement){art.src=`${import.meta.env.BASE_URL}assets/weapons/blaster-${WEAPONS[offer.weapon!].model}.png`;art.alt='';}
+    else{art.textContent=offer.id==='recruits'?'♟':offer.id==='guard'?'⬡':'⌖';art.setAttribute('aria-hidden','true');}
+    const copy=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small');
+    title.textContent=offer.weapon?t(WEAPONS[offer.weapon].label):t(offer.id==='recruits'?'Rinforzi':offer.id==='guard'?'Protezione':'Potenza');
+    detail.textContent=offer.weapon?t(WEAPONS[offer.weapon].detail):offer.id==='recruits'?t('+{n} soldati',{n:offer.amount}):offer.id==='guard'?t('Blocca {n} proiettili',{n:offer.amount}):t('+{n}% danno base',{n:offer.amount});
+    copy.append(title,detail);const price=document.createElement('strong');price.textContent=`✦ ${offer.price}`;button.append(art,copy,price);
+    button.addEventListener('click',()=>{if(!systemPaused&&game.buyRoundOffer(offer.id))closeRoundShop();});
+    el('round-offers').append(button);
+  }
+}
+function openRoundShop(){
+  keys.clear();pointer=null;combatAudio.stop();renderRoundShop();el('round-shop').hidden=false;
+  el('pause').hidden=true;el('lane-controls').hidden=true;canvas.inert=true;
+  document.querySelector<HTMLElement>('.topbar')!.inert=true;
+  el('round-offers').querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({preventScroll:true});
+  playCasino('bonus');
+}
+function closeRoundShop(){
+  el('round-shop').hidden=true;canvas.inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
+  el('pause').hidden=false;el('lane-controls').hidden=false;resetDelta=true;keys.clear();pointer=null;canvas.focus();void unlockAudio().then(()=>playCasino('click'));
+}
+el('round-skip').addEventListener('click',()=>{if(!systemPaused&&game.skipRoundShop())closeRoundShop();});
+el('round-shop').addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const buttons=Array.from(el('round-shop').querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));const first=buttons[0],last=buttons.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+});
 let settingsFocus:HTMLElement|null=null;
 function openSettings(){
-  if(systemPaused||loading||!['ready','playing','paused'].includes(game.phase))return;
+  if(systemPaused||loading||!['ready','playing','paused','shopping'].includes(game.phase))return;
   settingsFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
   if(game.phase==='playing'){game.phase='paused';keys.clear();pointer=null;syncAudio();}
   el('pause-screen').hidden=false;el('quit').hidden=game.phase==='ready';
   el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');
-  el('home').inert=true;document.querySelector<HTMLElement>('.topbar')!.inert=true;
+  el('round-shop').inert=true;el('home').inert=true;document.querySelector<HTMLElement>('.topbar')!.inert=true;
   el('settings-close').focus({preventScroll:true});
 }
 function pause(){if(game.phase==='playing')openSettings();}
 function resume(){
   if(systemPaused)return;
   languagePicker.close(false);el('pause-screen').hidden=true;
-  el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
+  el('round-shop').inert=false;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
   if(game.phase==='paused'){game.phase='playing';resetDelta=true;syncAudio();canvas.focus();}
   else settingsFocus?.focus({preventScroll:true});
 }
 function home() {
   if(systemPaused)return;
-  if(game.phase==='playing'||game.phase==='paused'){game.finish();void save();}
-  el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;languagePicker.close(false);
-  resultsPending=false;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
-  el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;
+  if(game.phase==='playing'||game.phase==='paused'||game.phase==='shopping'){game.finish();void save();}
+  el('round-shop').inert=false;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;languagePicker.close(false);
+  canvas.inert=false;resultsPending=false;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
+  el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;el('round-shop').hidden=true;
   document.body.classList.remove('playing');updateMenu();
 }
 function results() {
@@ -132,12 +170,12 @@ function results() {
 let languagePaused=false;
 const languagePicker=languageMenu(code=>{
   if(loading||systemPaused)return;
-  setLocale(code);game.save.locale=getLocale();translateStatic();updateMenu();el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');world.refreshLanguage();void save();
+  setLocale(code);game.save.locale=getLocale();translateStatic();updateMenu();el('resume').textContent=t(game.phase==='ready'?'Chiudi':'RIPRENDI');if(game.phase==='shopping')renderRoundShop();world.refreshLanguage();void save();
 },open=>{
   if(open&&game.phase==='playing'){languagePaused=true;game.phase='paused';keys.clear();pointer=null;syncAudio();}
   else if(!open&&languagePaused){languagePaused=false;if(game.phase==='paused'&&!systemPaused){game.phase='playing';resetDelta=true;syncAudio();}}
 });
-el('settings').addEventListener('click',openSettings);
+el('settings').addEventListener('click',openSettings);el('round-settings').addEventListener('click',openSettings);
 el('settings-close').addEventListener('click',resume);
 el('pause-screen').addEventListener('click',event=>{if(event.target===el('pause-screen'))resume();});
 el('pause-screen').addEventListener('keydown',event=>{
@@ -205,7 +243,7 @@ try {
       if(vertical)game.targetOffset=Math.max(-MANEUVER_BACK,Math.min(MANEUVER_FORWARD,game.targetOffset+vertical*MANEUVER_SPEED*dt));
       game.update(dt);
       el('lane-left').classList.toggle('selected',game.targetX<0);el('lane-right').classList.toggle('selected',game.targetX>0);
-      el('army').textContent=String(game.soldiers);el('kills').textContent=String(game.kills);el('progress-label').textContent=clockTime(game.elapsed);
+      el('army').textContent=String(game.soldiers);el('kills').textContent=String(game.kills);el('progress-label').textContent=clockTime(game.elapsed);el('round-label').textContent=t('ONDATA {n}',{n:game.round});
       el('army-stat').setAttribute('aria-label',`${t('TRUPPE / 50')}: ${game.soldiers}`);
       el('kills-stat').setAttribute('aria-label',`${t('ELIMINATI')}: ${game.kills}`);
       el('defense-status').setAttribute('aria-label',t('DIFESA · {n}/1',{n:game.defense}));
@@ -234,6 +272,8 @@ try {
       else if(event.type==='explosion'){world.explosion(event.x,z);if(!event.silent&&audioAllowed())combatAudio.explosion();}
       else if(event.type==='kill'){if(event.victim)world.launchEnemy(event.victim.id,event.x,z,event.victim.scale,event.victim.blastX,event.victim.blastDistance-game.distance+3);else if(event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'red',3);}}
       else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'red',2);}
+      else if(event.type==='guard'){world.burst(event.x,z,'yellow',6);}
+      else if(event.type==='round-clear'){openRoundShop();}
       else if(event.type==='end'){resultsPending=true;combatAudio.stop();}
     }
     if(frameLoss&&audioAllowed())combatAudio.impact(true);

@@ -1,10 +1,10 @@
-# Frontline Rush — Endless
+# Frontline Rush — Ondate
 
 Gioca su **[GitHub Pages](https://rabbithols.github.io/FrontlineRush/)**. Ogni push su `main` esegue test, build e deploy tramite `.github/workflows/pages.yml`. La prima volta, in **Settings → Pages → Source** selezionare **GitHub Actions**.
 
 `npm run build:pages` produce la versione pubblica in `dist/`, con base `/FrontlineRush/` e solo i tre file audio utilizzati. Non pubblica anteprime dei modelli, registrazioni archiviate o file locali di hosting.
 
-Arcade 3D per browser, pensato per YouTube Playables. La squadra avanza automaticamente su un ponte infinito, attraversa portali e affronta ondate adattive di soldati in corsa e tiratori. L'obiettivo è il record di sopravvivenza. La precedente campagna a dieci missioni è stata sostituita dall'endless.
+Arcade 3D per browser, pensato per YouTube Playables. La squadra avanza automaticamente su un ponte infinito, attraversa portali e affronta ondate adattive di soldati in corsa e tiratori. L'obiettivo è superare più round possibili, scegliendo un acquisto tra un round e l'altro. La versione locale corrente sostituisce il flusso endless continuo con round senza un limite finale.
 
 ## Avvio e comandi
 
@@ -14,29 +14,17 @@ La squadra attiva ha un massimo di **50 soldati**, anche con ×2/×3 o potenziam
 
 Ogni perdita fa lampeggiare, cadere e sparire il soldato colpito; la schermata finale aspetta le ultime animazioni. Il limite di 50 impedisce ulteriori reclutamenti, senza generare danni artificiali per ridurre la squadra.
 
-## Apertura e difficoltà
+## Round e acquisti — versione locale corrente
 
-Ogni corsa avviata dalla home usa la sequenza di `src/encounter-sequence.ts`: crescita a 0 s, attacco su due corsie a 20 s, recupero a 40 s, cavalcavia a 60 s, recupero a 82 s e assalto combinato a 100 s. I tempi sono minimi: un incontro attende la conclusione di quello precedente. Chi parte con una squadra grande può ricevere prima il primo assalto e il cavalcavia. Dopo 120 s gli stessi schemi si alternano in base a truppe, perdite, tempo sopra 45 e casualità del Director; dopo gli assalti maggiori viene una fase di recupero.
+La home avvia `rounds:true`. Ogni round contiene 5–8 gruppi, con numero, HP, tiratori e velocità crescenti definiti in `src/rounds.ts`. I gruppi finali sono più numerosi; dal terzo round compare un ingresso dal cavalcavia e ogni quarto round un gigante con scorta. Le formazioni mantengono cinque soldati in larghezza. Si perde al primo nemico superato; il contatto scambia un soldato per un nemico.
 
-La previsione dello scontro avanza a passi di 50 ms, considerando danno, frequenza, perforazione, limiti delle granate, tempo prima del contatto e riduzione della potenza quando muoiono alleati. Una ricerca numerica sceglie gli HP prima dello spawn. I bonus in scadenza non vengono trattati come armi permanenti. Le stime non garantiscono un numero esatto di perdite: colpi e collisioni reali decidono l'esito.
+La regia adatta gli intervalli usando perdite recenti e nemici vicini, anticipa i gruppi dopo eliminazioni rapide e rinvia i rinforzi quando c'è già un gruppo a distanza di contatto. Non modifica gli HP di nemici vivi e non annulla i potenziamenti acquistati. I miglioramenti permanenti iniziali sono considerati una volta all'avvio. La precedente gaussiana non governa la resistenza dei round e non impone una durata di sopravvivenza.
 
-Due gruppi aggiuntivi di avvicinamento possono occupare entrambe le corsie, a distanze iniziali sfalsate di 49/61 unità. Si rinnovano durante i vuoti e le finestre dei bonus, senza bloccare la sequenza principale; camminano più lentamente e hanno pochi HP. Il numero di formazioni aggiuntive è limitato a due. I gruppi possono coesistere nelle due corsie, sempre con massimo cinque soldati in larghezza. Le distanze e gli ingressi sfalsano gli impatti. I nemici sul cavalcavia corrono lateralmente a quota 5,5, poi cadono per file in 0,75 s: proiettili ed esplosioni li possono colpire solo dopo l'atterraggio. I tiratori atterrati possono rispondere subito. La geometria ha un'apertura visibile sopra la corsia di caduta, pilastri esterni e bordi evidenziati.
+A campo liberato, dopo i colpi ostili e i premi ancora in transito, si apre il negozio: il tempo di gioco si ferma. Tre offerte grandi, con un acquisto che avvia subito il round seguente oppure un pulsante per risparmiare. Rinforzi (+6, entro 50), protezione vicino al cap (blocca 3 proiettili, non i contatti), +15% del danno base, oppure arma per il resto della corsa. Le armi del negozio sono alternative, non si sommano; acquistandone una si sostituisce quella attuale. Le monete della corsa sono separate dal portafoglio permanente e ripartono da zero, insieme a danno e protezioni. I premi permanenti di fine partita rimangono separati.
 
-La gittata visiva resta 160. Il danno segue fasce relative alla gittata dell'arma: 100% entro metà gittata, 55% entro tre quarti, 20% entro la gittata, 4% entro una gittata e mezza e 0,5% oltre. Per il blaster base le soglie sono 20/30/40/60 unità. Le stesse fasce valgono per proiettili, incursori atterrati e granate; il modello degli scontri le considera nella previsione. La gaussiana continua a regolare la pressione, senza imporre una morte a tempo. Nessun soldato viene eliminato perché il contatore è alto: le perdite arrivano da colpi, contatti e acquisti volontari.
+I portali intermedi offrono rinforzi senza aprire un secondo negozio. Le casse conservano il contatore da 50 e si rompono a zero. Il gigante alleato rimane disponibile non prima di 180 secondi e con almeno 180 secondi tra le opportunità. La raffica si attiva automaticamente. In modalità round si spara solo quando c'è un nemico colpibile o una cassa davanti nella corsia.
 
-I rinforzi si concentrano sulle squadre ridotte. Sopra 40 soldati molte finestre di recupero offrono casse d'arma invece di altri soldati. I giganti nemici possono accompagnare gli incontri dopo il secondo minuto; il gigante alleato rimane disponibile solo dopo 180 s e con almeno 180 s tra le opportunità.
-
-## Power-up da sbloccare e difesa delle corsie
-
-Muri e sbarre non vengono più generati. Al loro posto compaiono casse da 50 HP: sparare fa scendere il numero visibile fino a zero, la cassa si rompe in frammenti, scompare e assegna subito il premio una sola volta. Le casse ancora chiuse non provocano danni. I premi ordinari sono +5 soldati (entro il limite di 50) oppure colpi pesanti per 8 secondi. Le casse distano 60 unità; i portali 70, con aiuti maggiori sotto 16 soldati.
-
-Ogni quarta ondata può comprendere fino a 180 fanti e un gigante con salute individuale. Prima di un gruppo maggiore può comparire nella stessa corsia una cassa che offre un gigante alleato col mitraglione per 20 secondi: mai prima di 180 secondi e mai prima di 180 secondi dalla precedente raccolta. Se la cassa viene mancata, il tempo minimo decorre dalla sua comparsa. Si aspetta sempre la successiva orda maggiore idonea, senza accumulare casse gigante. Il giocatore deve distruggerla sparando: trasforma visivamente un membro della squadra, aggiunge fuoco rapido e conserva il tetto di 50 unità. Altre ondate possono mescolare fino a 90 fanti e un gigante; quantità e HP vengono ritarati dalla previsione dello scontro.
-
-Ogni nemico che tocca la squadra elimina esattamente un alleato, anche se è un gigante. Il contatto consuma il nemico una sola volta e genera una perdita individuale visibile; può eliminare anche l’ultimo soldato, senza protezione del Director.
-
-Il primo nemico che supera la squadra termina la corsa, anche se restano soldati alleati. Gli scontri fisici scambiano sempre un nemico per un soldato, senza rimuovere nemici che non hanno toccato la squadra. Lo scudo singolo nel HUD indica che il ponte è ancora difeso.
-
-Le formazioni principali includono da uno a tre tiratori; i gruppi in avvicinamento ne hanno uno. Sparano da 10–58 unità di distanza, con intervalli iniziali sfalsati di 3,2–3,95 secondi e al massimo cinque proiettili ostili in volo. Ogni minuto di gioco attivo aumenta la frequenza di 0,25 rispetto alla base: ×1,25 al minuto 1, ×1,50 al minuto 2, ×2 al minuto 4. La pausa non conta e la nuova corsa riparte da ×1. Il limite dei colpi in volo può frenare la frequenza effettiva nelle orde dense. I colpi arancioni mirano una sola volta alla posizione della squadra e attraversano anche le corsie: spostarsi dopo lo sparo permette di schivarli. Ogni impatto costa un soldato. Il budget degli scontri tiene conto del fuoco nemico previsto.
+I tiratori mirano alla posizione della squadra al momento dello sparo; cambiare corsia consente di schivare. La frequenza cresce di 0,25 della base per ogni minuto attivo, con massimo cinque colpi ostili contemporanei. Le pause e gli acquisti non contano.
 
 ## Risorse e audio
 
@@ -93,7 +81,7 @@ Il canvas usa `1 / min(devicePixelRatio, 2, budgetRatio)` come scala Babylon. Il
 I comandi touch hanno dimensioni maggiori: impostazioni e chiusura 54 px, azioni principali 60–64 px, controlli corsia 64×60. Un ingranaggio apre il pannello audio/lingua sia dalla home sia durante la partita; l'apertura in partita mantiene la pausa finché si chiude il pannello. Focus e Tab restano nel dialogo. La home usa schede armi su due colonne e potenziamenti a tutta larghezza, con margini per le aree sicure del telefono. `scripts/touch-ui-check.mjs` verifica tap, lingua, mute, pausa e tre viewport, usando un profilo iPhone 13 Pro in Chromium: non sostituisce una prova su un iPhone fisico.
 
 
-In partita i contatori sono raccolti su due righe in alto a sinistra, senza pannello di sfondo: icona del casco e truppe, mirino ed eliminazioni, uno scudo difesa e tempo. Una leggera ombra mantiene leggibili icone e numeri sul mare. La riga audio delle impostazioni mantiene la larghezza completa anche durante la pausa. Nessun popup di portali, corsie, perdite, arma o tutorial copre il campo. I portali positivi usano il blu dei caschi (#1676ED); i costi in truppe sono rossi (#E24640), con numeri bianchi bordati e nome dell'arma quando serve. Le casse mostrano solo premio e contatore. Le modali pausa e risultato hanno meno testo; messaggi di errore e conferme degli acquisti in home restano disponibili.
+In partita i contatori sono raccolti su due righe in alto a sinistra, senza pannello di sfondo: icona del casco e truppe, mirino ed eliminazioni, numero dell’ondata e tempo. Una leggera ombra mantiene leggibili icone e numeri sul mare. La riga audio delle impostazioni mantiene la larghezza completa anche durante la pausa. Nessun popup di portali, corsie, perdite, arma o tutorial copre il campo. I portali positivi usano il blu dei caschi (#1676ED); i costi in truppe sono rossi (#E24640), con numeri bianchi bordati e nome dell'arma quando serve. Le casse mostrano solo premio e contatore. Le modali pausa e risultato hanno meno testo; messaggi di errore e conferme degli acquisti in home restano disponibili.
 
 ## Raffica speciale e scelte di corsia
 
@@ -101,16 +89,8 @@ Le eliminazioni caricano una raffica: un punto per fante, 25 per gigante, capaci
 
 I portali dopo il primo sono associati a un incontro concreto: orda/lanciabombe, gigante/colpi pesanti, tiratori/perforanti. Offrono l'arma pagando 2–5 truppe nella corsia esposta, oppure +7 rinforzi (+10 con squadra ridotta) nell'altra. La corsia e il tipo associati determinano realmente il prossimo incontro associato; i nemici sono generati oltre il portale. Le scelte non danno vittorie garantite. Colpi pesanti e cecchino hanno efficacia aggiuntiva contro i giganti. Il budget HP non cresce in proporzione al DPS dell'arma acquistata, così il suo vantaggio non viene annullato.
 
-## Pressione endless e incursioni
+## Verifica del ciclo corrente
 
-Il campione gaussiano di 180–600 secondi determina il primo picco di pressione, non la durata della corsa. Seguono altri picchi distanziati di 150 secondi con recuperi intermedi. Rimossi lo sbarramento finale, lo sbarramento contro squadre da 45–50 e la quota di nemici invulnerabili. Tutti i nemici ordinari possono essere eliminati prima del contatto; un giocatore può superare dieci minuti.
+`npm test` e `npm run build:pages` verificano logica e build. `scripts/round-shop-check.mjs` controlla avvio, negozio, acquisto, reset, cambio lingua e dimensioni dei pulsanti in Chromium emulato a 320×568, 390×844 e 844×390. Usa il server normale su 5174. La durata e la difficoltà vanno tarate con il playtest dell'utente; non sono state validate come distribuzione 5–6 minuti.
 
-Le incursioni fissano una corsia, mostrano i cerchi rossi e danno 1,6 secondi di avviso prima della caduta sfalsata. Gli incursori non inseguono il cambio di corsia; dopo l'atterraggio possono essere colpiti. Schivarli evita danni e non consuma la difesa del ponte: sono assalti contro la squadra. La dimensione resta tra 30% e 50% dell'esercito, ma non rappresenta una perdita garantita. Durante il tutorial non arrivano incursioni.
-
-## Verifica del ciclo
-
-`npm test` include la sequenza completa, previsione degli scontri, ingressi su due corsie, protezione dei nemici sopraelevati, vulnerabilità dopo l'atterraggio, pausa/reset, economia e salvataggi. I test isolati del motore possono avviare `Game.start()` senza la regia; la home passa sempre `choreographed:true`.
-
-`node scripts/encounter-sequence-check.mjs` prova l'apertura reale nel browser, cavalcavia, pausa, risultato e riavvio a 390×844 e 320×568. `scripts/player-agency-check.mjs` è un alias dello stesso controllo. `scripts/playables-check.mjs` verifica il contenitore YouTube simulato; `scripts/mobile-feedback-check.mjs` controlla portali e casse. Usano il server normale su 5174, configurabile con `GAME_URL`, e non il playtest con soldi infiniti.
-
-`node --import tsx scripts/encounter-sequence-sim.ts` confronta tutte le sette armi su due semi per 240 s. `scripts/sequence-high-army-sim.ts` verifica quattro armi partendo già con 50 soldati e potenza livello 3 per 120 s. I report in `artifacts/` sono simulazioni locali di bot, non dati di utenti reali o garanzie di durata. I report precedenti sono storici.
+I vecchi script `encounter-sequence-*` e `player-agency-*` restano strumenti di regressione per la precedente regia, selezionabile nel codice con `choreographed:true`, non per l'attuale percorso della home. Lo storico delle tarature precedenti è in `BALANCING.md`.

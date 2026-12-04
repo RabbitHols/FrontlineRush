@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "Your squad was defeated. Use your burst or switch lanes to avoid contact.",
   "Sblocchi: {n}/6 · corse ≥30 s": "Unlocks: {n}/6 · runs ≥30 s",
   "Impostazioni": "Settings",
-  "Chiudi": "Close"
+  "Chiudi": "Close",
+  "ONDATE": "WAVES",
+  "Combatti. Potenzia. Riparti.": "Fight. Upgrade. Repeat.",
+  "Risparmia e continua": "Save and continue",
+  "Monete della corsa: {n}": "Run coins: {n}",
+  "Protezione": "Protection",
+  "Arma per questa corsa": "Weapon for this run",
+  "+{n} soldati": "+{n} soldiers",
+  "Blocca {n} proiettili": "Block {n} bullets",
+  "+{n}% danno base": "+{n}% base damage",
+  "Supera le ondate.": "Survive the waves.",
+  "Scegli il prossimo potenziamento.": "Choose your next upgrade."
 }

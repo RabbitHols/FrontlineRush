@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "Отряд уничтожен. Используй залп или смени полосу, чтобы избежать столкновения.",
   "Sblocchi: {n}/6 · corse ≥30 s": "Открыто: {n}/6 · забеги ≥30 с",
   "Impostazioni": "Настройки",
-  "Chiudi": "Закрыть"
+  "Chiudi": "Закрыть",
+  "ONDATE": "ВОЛНЫ",
+  "Combatti. Potenzia. Riparti.": "Сражайся. Улучшай. Продолжай.",
+  "Risparmia e continua": "Сберечь и продолжить",
+  "Monete della corsa: {n}": "Монеты забега: {n}",
+  "Protezione": "Защита",
+  "Arma per questa corsa": "Оружие на этот забег",
+  "+{n} soldati": "+{n} бойцов",
+  "Blocca {n} proiettili": "Блокирует {n} пуль",
+  "+{n}% danno base": "+{n}% базового урона",
+  "Supera le ondate.": "Выдержи волны.",
+  "Scegli il prossimo potenziamento.": "Выбери следующее улучшение."
 }

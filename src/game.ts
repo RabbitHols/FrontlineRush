@@ -1,3 +1,4 @@
+import {roundSpec,roundOffers,roundDelay,roundReward,type RoundOffer} from './rounds';
 import {OPENING,planClash,type Pattern,type Entry,type Bridge} from './encounter-sequence';
 import {weaponUnlocked,trialAvailable,TRIAL_SECONDS,parseTrials} from './career';
 import {skyRaidLoss,type SkyRaider,type SkyRaidReport} from './sky-raid';
@@ -11,7 +12,7 @@ import {EnemyGrid} from './enemy-grid';
 import { ARMY_CAP,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,squadDps,coastConfig,shotCount,startingArmy } from './progression';
 import { Director,initialPerformance,clamp,type Performance,type WavePlan } from './director';
 export {upgradeCost} from './progression';
-export type Phase='ready'|'playing'|'paused'|'lost';
+export type Phase='ready'|'playing'|'paused'|'shopping'|'lost';
 export type Save={version:3;tutorialComplete:boolean;completedRuns:number;weaponTrials:WeaponMode[];locale?:string;coins:number;army:number;power:number;best:number;sound:boolean;bestTime:number;bestWave:number;runs:number;lossStreak:number;performance:Performance};
 export const freshSave=():Save=>({version:3,tutorialComplete:false,completedRuns:0,weaponTrials:[],coins:0,army:0,power:0,best:0,sound:true,bestTime:0,bestWave:0,runs:0,lossStreak:0,performance:initialPerformance()});
 export function parseSave(raw:string|null):Save{
@@ -36,13 +37,18 @@ export type Enemy={entry?:Entry;lane:Lane;id:number;x:number;distance:number;hp:
 export type EnemyFormation={ambient?:boolean;releaseAt?:number;lane:Lane;wave:number;x:number;distance:number;speed:number;halfWidth:number;hp:number;unitHp:number;columns:number};
 export type Bullet={empowered?:boolean;id:number;x:number;distance:number;damage:number;dead:boolean;delay?:number;launched?:boolean;blastLimit?:number;explosionSound?:boolean;flight?:number;flightTime?:number;origin?:number;landing?:number;travelled?:number;range?:number;vx?:number;y?:number;scale?:number;troopId?:number;lane?:Lane;weapon?:WeaponMode;remainingHits?:number;hitIds?:number[];retention?:number};
 export type EnemyBullet=Bullet&{vx:number;vz:number};
-export type GameEvent={type:'entry-land'|'crate-break'|'ability'|'breach'|'tutorial'|'airdrop'|'drop-land'|'drop-contact'|'muzzle'|'powerup'|'explosion'|'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;silent?:boolean;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;fallen?:{id:number;scale:number};victim?:{id:number;scale:number;blastX:number;blastDistance:number};troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
+export type GameEvent={type:'round-clear'|'guard'|'entry-land'|'crate-break'|'ability'|'breach'|'tutorial'|'airdrop'|'drop-land'|'drop-contact'|'muzzle'|'powerup'|'explosion'|'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;silent?:boolean;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;fallen?:{id:number;scale:number};victim?:{id:number;scale:number;blastX:number;blastDistance:number};troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
 export type ObstacleChoice={kind:'wall'|'bars'|'open';cost:number};
 export type Obstacle={id:number;distance:number;passed:boolean;brokenLane?:Lane;left:ObstacleChoice;right:ObstacleChoice};
 export type ShootPowerup={id:number;lane:Lane;distance:number;hp:number;maxHp:number;reward:'giant'|'troops'|'heavy'|'grenade';collected:boolean};
 export type Metrics={shots:number;hits:number;kills:number;seconds:number;distance:number;spawned:number;contacts:number;enemyShots:number;enemyHits:number;losses:number;nearKills:number;midKills:number;farKills:number;pressureShots:number;pressureHits:number};
 const metrics=():Metrics=>({shots:0,hits:0,kills:0,seconds:0,distance:0,spawned:0,contacts:0,enemyShots:0,enemyHits:0,losses:0,nearKills:0,midKills:0,farKills:0,pressureShots:0,pressureHits:0});
 export class Game{
+  rounds=false;round=0;roundCoins=0;roundPower=0;guard=0;shopOffers:RoundOffer[]=[];
+  roundStarted=0;roundSpawned=0;roundIntensity=0;roundLastReward=0;
+  private roundNextAt=0;private roundLastSpawn=0;private roundKills=0;private roundLosses=0;private roundSupply=false;private roundBaseStrength=1;
+  get damageMultiplier(){return 1+this.roundPower*.15;}
+  get roundProgress(){return this.rounds?Math.min(1,this.roundSpawned/roundSpec(this.round).groups):0;}
   defense=1;abilityCharge=0;abilityUntil=0;guided=false;trialMode:WeaponMode|undefined;
   private tutorialStep=0;private nextTutorialWave=0;
   choreographed=false;bridges:Bridge[]=[];
@@ -97,6 +103,7 @@ export class Game{
   }
   get gateProgress(){const next=this.gates.find(g=>!g.passed);return next?clamp((this.playerDistance-this.lastGateDistance)/(next.distance-this.lastGateDistance),0,1):0;}
   reset(){
+    this.rounds=false;this.round=0;this.roundCoins=0;this.roundPower=0;this.guard=0;this.shopOffers=[];this.roundIntensity=0;this.roundLastReward=0;
     this.choreographed=false;this.bridges=[];this.stagedGroups=[];this.encounterHistory=[];this.encounterSerial=0;this.openingStep=0;this.nextEncounterAt=0;this.highArmySeconds=0;this.supplyAt=0;this.nextPreviewAt=0;
     this.defense=1;this.abilityCharge=0;this.abilityUntil=0;this.guided=false;this.trialMode=undefined;this.tutorialStep=0;this.nextTutorialWave=0;
     this.skyRaiders=[];this.skyRaids=[];this.nextSkyRaidAt=45;this.skyRecoveryUntil=0;
@@ -276,7 +283,7 @@ export class Game{
     if(plan.kind!=='giant')plan.speed=Math.min(plan.speed,3.2+context.progress);
     const forecast=forecastSpawn(plan,context);
     this.spawnForecasts.push(forecast);if(this.spawnForecasts.length>32)this.spawnForecasts.shift();
-    const escortHp=budgetEncounter(plan,this.soldiers,this.save.power,this.runWeapon,context.progress,context.accuracy,mixed,forecast,this.director.pacing(this.elapsed).pressure);
+    const escortHp=this.rounds?0:budgetEncounter(plan,this.soldiers,this.save.power,this.runWeapon,context.progress,context.accuracy,mixed,forecast,this.director.pacing(this.elapsed).pressure);
     if(tutorial){plan.count=tutorial.count;plan.hp=tutorial.hp;plan.shooters=tutorial.shooters??0;plan.speed=tutorial.speed??2.2;}
     this.plans.push(plan);if(this.plans.length>32)this.plans.shift();this.waveStats=metrics();
     const obstacle=this.obstacles.find(o=>!o.passed&&o.distance<this.playerDistance+plan.gap+6);
@@ -302,7 +309,7 @@ export class Game{
     this.director.observe(this.waveStats,this.plans.at(-1)?.kind==='giant');this.recordedWave=this.wave;
     this.waveResults.push({wave:this.wave,troops:this.soldiers,losses:this.waveStats.losses,pace:this.plans.at(-1)?.pace??'build'});if(this.waveResults.length>32)this.waveResults.shift();
   }
-  start(weapon?:WeaponMode,options:{guided?:boolean;trial?:boolean;choreographed?:boolean}={}){
+  start(weapon?:WeaponMode,options:{guided?:boolean;trial?:boolean;choreographed?:boolean;rounds?:boolean}={}){
     if(this.phase!=='ready')return false;
     if(weapon&&!weaponUnlocked(this.save,weapon))return false;
     if(options.trial&&(!weapon||!trialAvailable(this.save,weapon)))return false;
@@ -321,13 +328,13 @@ export class Game{
       this.stats.spawned=this.waveStats.spawned=plan.count;
     }
     this.phase='playing';
-    if(options.choreographed)this.beginSequence(!!options.guided);else if(options.guided&&!this.save.tutorialComplete&&!weapon)this.beginTutorial();
+    if(options.rounds)this.beginRounds();else if(options.choreographed)this.beginSequence(!!options.guided);else if(options.guided&&!this.save.tutorialComplete&&!weapon)this.beginTutorial();
     return true;
   }
   finish(){
-    if(this.phase!=='playing'&&this.phase!=='paused')return;
+    if(this.phase!=='playing'&&this.phase!=='paused'&&this.phase!=='shopping')return;
     this.observeWave();this.phase='lost';this.newRecord=this.elapsed>this.save.bestTime;
-    this.earned=runReward(this.elapsed,this.runCoins);this.save.coins+=this.earned;this.save.best=Math.max(this.save.best,this.kills);this.save.bestTime=Math.max(this.save.bestTime,this.elapsed);this.save.bestWave=Math.max(this.save.bestWave,this.wave);this.save.runs++;
+    this.earned=runReward(this.elapsed,this.runCoins);this.save.coins+=this.earned;this.save.best=Math.max(this.save.best,this.kills);this.save.bestTime=Math.max(this.save.bestTime,this.elapsed);this.save.bestWave=Math.max(this.save.bestWave,this.rounds?this.round:this.wave);this.save.runs++;
     if(this.elapsed>=30)this.save.completedRuns++;
     if(this.guided&&this.elapsed>=60)this.save.tutorialComplete=true;
     this.save.lossStreak=this.elapsed<40?Math.min(4,this.save.lossStreak+1):0;this.save.performance={...this.director.performance};
@@ -339,6 +346,71 @@ export class Game{
     const speed=14,gap=Math.max(1,enemy.distance-.5-this.playerDistance-.65),flight=gap/(speed+PLAYER_SPEED);
     this.enemyBullets.push({id:this.id++,x:enemy.x,distance:enemy.distance-.5,damage:1,dead:false,vx:(this.troops.center(this.x)-enemy.x)/flight,vz:-speed});
     this.stats.enemyShots++;this.waveStats.enemyShots++;this.events.push({type:'enemy-shot',x:enemy.x,distance:enemy.distance});
+  }
+  private beginRounds(){
+    this.rounds=true;this.guided=false;this.choreographed=false;this.enemies=[];this.formations.clear();this.gates=[];this.powerups=[];this.bullets=[];this.enemyBullets=[];this.events=[];this.wave=0;this.plans=[];this.recordedWave=0;this.stats=metrics();this.waveStats=metrics();
+    this.nextSkyRaidAt=Infinity;this.nextPowerup=Infinity;this.nextGate=Infinity;
+    // Account for permanent starting upgrades once; purchases in the run retain their advantage.
+    this.roundBaseStrength=squadDps(this.save.power,this.soldiers)/squadDps(0,12);
+    this.beginRound();
+  }
+  private beginRound(){
+    this.round++;this.roundStarted=this.elapsed;this.roundSpawned=0;this.roundNextAt=this.elapsed;this.roundLastSpawn=this.elapsed;this.roundSupply=false;this.roundKills=this.kills;this.roundLosses=this.stats.losses;this.roundIntensity=0;this.shopOffers=[];this.phase='playing';this.shotTimer=0;
+  }
+  buyRoundOffer(id:RoundOffer['id']){
+    if(this.phase!=='shopping')return false;
+    const offer=this.shopOffers.find(o=>o.id===id);
+    if(!offer||this.roundCoins<offer.price)return false;
+    this.roundCoins-=offer.price;
+    if(id==='recruits'){this.soldiers=Math.min(ARMY_CAP,this.soldiers+offer.amount);this.troops.sync(this.soldiers);}
+    if(id==='power')this.roundPower++;
+    if(id==='guard')this.guard+=offer.amount;
+    if(id==='weapon'){this.runWeapon=offer.weapon;this.weapon=undefined;this.weaponUntil=0;}
+    this.beginRound();return true;
+  }
+  skipRoundShop(){if(this.phase!=='shopping')return false;this.beginRound();return true;}
+  private completeRound(){
+    if(this.roundSpawned<roundSpec(this.round).groups||this.enemies.some(e=>!e.dead)||this.enemyBullets.some(b=>!b.dead))return;
+    if(this.gates.some(g=>!g.passed)||this.powerups.some(p=>!p.collected))return;
+    this.roundLastReward=roundReward(this.round,this.kills-this.roundKills);this.roundCoins+=this.roundLastReward;
+    this.shopOffers=roundOffers(this.round,this.soldiers,this.runWeapon);this.phase='shopping';this.bullets=[];this.bridges=[];this.giantUntil=0;
+    if(!this.save.tutorialComplete){this.save.tutorialComplete=true;this.events.push({type:'tutorial',x:this.x,distance:this.playerDistance});}
+    this.events.push({type:'round-clear',x:this.x,distance:this.playerDistance});
+  }
+  private updateRounds(dt:number){
+    const spec=roundSpec(this.round),live=this.enemies.filter(e=>!e.dead);
+    const losses=this.stats.losses-this.roundLosses;this.roundLosses=this.stats.losses;
+    const close=live.filter(e=>!e.entry&&e.distance-this.playerDistance<14);
+    this.roundIntensity=clamp(this.roundIntensity-dt*.12+losses*.14+close.length*dt*.012,0,1);
+    this.bridges=this.bridges.filter(b=>b.distance>this.playerDistance-14);
+    // Mid-round reinforcement is a visible lane decision, not a second weapon shop.
+    if(!this.roundSupply&&this.roundSpawned>=Math.ceil(spec.groups/2)){
+      this.roundSupply=true;
+      if(this.soldiers<44)this.gates.push({id:this.gateId++,distance:this.playerDistance+22,passed:false,lucky:false,left:{op:'+',value:4},right:{op:'+',value:2}});
+      if(this.round%3===0)this.addPowerup(this.elapsed>=this.nextGiantAt?'giant':'troops',this.lane,this.playerDistance+24);
+      if(this.powerups.some(p=>p.reward==='giant'))this.nextGiantAt=this.elapsed+180;
+    }
+    if(this.roundSpawned>=spec.groups)return;
+    const near=live.some(e=>!e.entry&&e.distance-this.playerDistance<18);
+    const empty=!live.length;
+    // Clear victories shorten the wait. Under pressure, finish the engagement first.
+    if(empty)this.roundNextAt=Math.min(this.roundNextAt,this.roundLastSpawn+roundDelay(this.roundIntensity,false,true));
+    if(this.elapsed<this.roundNextAt)return;
+    if(near){this.roundNextAt=this.elapsed+1;return;}
+    const batch=this.roundSpawned++,peak=batch>=spec.groups-2;
+    const lane:Lane=batch===0?this.lane:batch%2===0?1:-1;
+    const overpass=this.round>=3&&batch===spec.groups-2;
+    const boss=spec.boss&&batch===spec.groups-1;
+    // Faster clears bring the next formation closer, with at least ~3s to react.
+    const gap=overpass?42:live.length?48:this.roundIntensity>.6?34:27;
+    this.spawnWave(false,{lane,count:boss?1:Math.round(spec.count*(peak?1.25:1)),gap,hp:this.roundBaseStrength*spec.hp*(boss?25:1),speed:boss?1.8:spec.speed,shooters:boss?0:spec.shooters,boss});
+    if(boss)this.spawnWave(false,{lane,count:Math.min(20,Math.ceil(spec.count*.5)),gap:gap+7,hp:this.roundBaseStrength*spec.hp,speed:1.8,shooters:1});
+    if(overpass&&!boss){
+      const group=this.formations.get(this.wave)!;const bridge:Bridge={id:this.id++,distance:group.distance,lane,until:this.elapsed+16};this.bridges.push(bridge);
+      const members=this.enemies.filter(e=>e.wave===this.wave),rows=Math.ceil(members.length/5);group.releaseAt=this.elapsed+4.4+(rows-1)*.075;
+      members.forEach((e,i)=>{e.entry={bridgeId:bridge.id,starts:this.elapsed,lands:this.elapsed+4.4+Math.floor(i/5)*.075,from:lane<0?-13:13,distance:e.distance};});
+    }
+    this.roundLastSpawn=this.elapsed;this.roundNextAt=this.elapsed+roundDelay(this.roundIntensity,false,false);
   }
   private beginSequence(guided:boolean){
     this.choreographed=true;this.guided=guided;this.enemies=[];this.formations.clear();this.gates=[];this.powerups=[];this.bullets=[];this.events=[];this.wave=0;this.plans=[];this.recordedWave=0;this.stats=metrics();this.waveStats=metrics();
@@ -465,7 +537,7 @@ export class Game{
     this.troops.sync(this.soldiers);
     // Dense assaults refill quickly; every other portal creates a deliberate breathing window.
     // Existing enemies finish their approach naturally; no visible units are despawned.
-    if(!this.choreographed&&!this.enemies.some(e=>!e.dead)&&!this.skyRaiders.length&&(!this.tutorialActive||this.elapsed>=46)){
+    if(!this.rounds&&!this.choreographed&&!this.enemies.some(e=>!e.dead)&&!this.skyRaiders.length&&(!this.tutorialActive||this.elapsed>=46)){
       this.emptyFieldTime+=dt;
       if(!this.powerupBreather&&this.emptyFieldTime>=.35){this.emptyFieldTime=0;if(!this.trySkyRaid())this.spawnWave();}
     }else this.emptyFieldTime=0;
@@ -478,7 +550,7 @@ export class Game{
     this.offset+=Math.sign(shift)*Math.min(Math.abs(shift),MANEUVER_SPEED*dt);this.offset=clamp(this.offset,-Math.min(MANEUVER_BACK,this.distance),MANEUVER_FORWARD);
     this.troops.update(dt,this.troops.center(this.x)-previousCenter);
     const playerDistance=this.playerDistance;
-    if(this.choreographed)this.updateSequence(dt);else this.updateTutorial();this.updateSkyRaid(dt);
+    if(this.rounds)this.updateRounds(dt);else if(this.choreographed)this.updateSequence(dt);else this.updateTutorial();this.updateSkyRaid(dt);
     // Save a full charge during quiet stretches; fire automatically into a reachable target.
     const ahead=(target:{lane?:Lane;distance:number})=>target.lane===this.lane&&target.distance>playerDistance&&target.distance-playerDistance<65;
     if(this.abilityCharge>=100&&(this.enemies.some(e=>!e.dead&&!e.entry&&ahead(e))||this.skyRaiders.some(e=>e.landed&&!e.dead&&ahead(e))||this.powerups.some(p=>!p.collected&&p.hp>0&&ahead(p))))this.activateAbility();
@@ -493,7 +565,7 @@ export class Game{
       }else if(!choice.weapon){this.soldiers=applyGate(before,choice.op,choice.value);this.troops.sync(this.soldiers);}
       this.events.push({type:'gate',x:this.x,distance:playerDistance,text:choice.op+choice.value,gain:this.soldiers-before,multiplier:choice.op==='×',weapon:choice.weapon,rejected,troops:this.soldiers});
       if(gate.id>0&&gate.id%2===0)this.recoveryUntil=this.elapsed+2.2;
-      if(!this.choreographed&&(!this.tutorialActive||this.elapsed>45))this.addGate();
+      if(!this.rounds&&!this.choreographed&&(!this.tutorialActive||this.elapsed>45))this.addGate();
     }
     this.gates=this.gates.filter(g=>!g.passed||playerDistance-g.distance<5);
     for(const obstacle of this.obstacles)if(!obstacle.passed&&playerDistance>=obstacle.distance-.6){
@@ -507,12 +579,12 @@ export class Game{
     const fighting=this.enemies.some(e=>!e.dead&&e.distance-playerDistance<42&&e.lane===this.lane);
     if(fighting){this.stats.seconds+=dt;this.waveStats.seconds+=dt;}
     this.shotTimer-=dt;
-    if(this.shotTimer<=0&&Math.abs(this.x-this.targetX)<.25){
+    if(this.shotTimer<=0&&(!this.rounds||this.enemies.some(e=>!e.dead&&!e.entry&&e.lane===this.lane&&e.distance>playerDistance)||this.powerups.some(p=>!p.collected&&p.lane===this.lane))&&Math.abs(this.x-this.targetX)<.25){
       const mode=this.activeWeapon,weapon=mode?WEAPONS[mode]:undefined;
       const interval=(weapon?.interval??FIRE_INTERVAL)*(this.abilityActive?.55:1);
       this.shotTimer=interval;
       const count=mode==='grenade'?Math.min(5,Math.ceil(this.soldiers/10)):shotCount(this.soldiers);
-      const damage=bulletDamage(this.save.power,this.soldiers)*this.soldiers/Math.max(1,count)*(weapon?.damage??1),center=this.troops.center(this.x);
+      const damage=bulletDamage(this.save.power,this.soldiers)*this.damageMultiplier*this.soldiers/Math.max(1,count)*(weapon?.damage??1),center=this.troops.center(this.x);
       const ready=this.troops.units.filter(u=>!u.joining),frontZ=Math.max(-100,...ready.map(u=>u.z));
       const front=ready.filter(u=>u.z>=frontZ-.2).sort((a,b)=>a.x-b.x);
       // Queue staggered launches; only the volley event plays audio. Muzzles follow actual launches.
@@ -530,7 +602,7 @@ export class Game{
       if(this.giantShot<=0){
         this.giantShot=.08;
         const x=this.troops.center(this.x),distance=playerDistance+4.4;
-        this.bullets.push({id:this.id++,x,y:2.1,distance,scale:2,damage:bulletDamage(this.save.power,this.soldiers)*this.soldiers*.6,dead:false,lane:this.lane,weapon:'heavy',range:48,travelled:0});
+        this.bullets.push({id:this.id++,x,y:2.1,distance,scale:2,damage:bulletDamage(this.save.power,this.soldiers)*this.damageMultiplier*this.soldiers*.6,dead:false,lane:this.lane,weapon:'heavy',range:48,travelled:0});
         this.events.push({type:'shot',x,distance,muzzles:[{x,y:2.1,distance}]});
       }
     }
@@ -605,7 +677,7 @@ export class Game{
         this.events.push({type:'hit',x:bullet.x,distance:enemy.distance});
       }
     }
-    if(!this.choreographed&&this.playerDistance+38>=this.nextPowerup&&!this.powerups.some(p=>!p.collected&&p.distance>this.playerDistance+3))this.addPowerup();
+    if(!this.rounds&&!this.choreographed&&this.playerDistance+38>=this.nextPowerup&&!this.powerups.some(p=>!p.collected&&p.distance>this.playerDistance+3))this.addPowerup();
     for(const target of this.powerups)if(!target.collected&&target.distance<=playerDistance+1&&target.distance>=playerDistance-1.5&&target.lane===this.lane)this.collectPowerup(target);
     this.powerups=this.powerups.filter(p=>!p.collected&&p.distance>=playerDistance-2);
     for(const enemy of this.enemies)if(!enemy.dead&&!enemy.entry&&enemy.distance<playerDistance+(enemy.boss?1.5:.65)){
@@ -624,11 +696,12 @@ export class Game{
     }
     for(const bullet of this.enemyBullets){
       const oldX=bullet.x,oldGap=bullet.distance-previousPosition;bullet.x+=bullet.vx*dt;bullet.distance+=bullet.vz*dt;const gap=bullet.distance-playerDistance;
-      if(oldGap>=0&&gap<=.65){const t=clamp((oldGap-.65)/Math.max(.001,oldGap-gap),0,1),hitX=oldX+(bullet.x-oldX)*t;bullet.dead=true;if(Math.abs(hitX-(previousCenter+(this.troops.center(this.x)-previousCenter)*t))<Math.max(.55,this.troops.halfWidth+.18)){this.stats.enemyHits++;this.waveStats.enemyHits++;this.loss(bullet.damage,hitX);}}
+      if(oldGap>=0&&gap<=.65){const t=clamp((oldGap-.65)/Math.max(.001,oldGap-gap),0,1),hitX=oldX+(bullet.x-oldX)*t;bullet.dead=true;if(Math.abs(hitX-(previousCenter+(this.troops.center(this.x)-previousCenter)*t))<Math.max(.55,this.troops.halfWidth+.18)){this.stats.enemyHits++;this.waveStats.enemyHits++;if(this.guard>0){this.guard--;this.events.push({type:'guard',x:hitX,distance:playerDistance});}else this.loss(bullet.damage,hitX);}}
       if(gap< -3)bullet.dead=true;
     }
     this.bullets=this.bullets.filter(b=>!b.dead);this.enemyBullets=this.enemyBullets.filter(b=>!b.dead);this.enemies=this.enemies.filter(e=>!e.dead);
     const activeWaves=new Set(this.enemies.map(e=>e.wave));for(const wave of this.formations.keys())if(!activeWaves.has(wave))this.formations.delete(wave);
+    if(this.rounds&&this.soldiers>0)this.completeRound();
     if(this.soldiers<=0){this.soldiers=0;this.endReason='La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.';this.finish();}
   }
 }

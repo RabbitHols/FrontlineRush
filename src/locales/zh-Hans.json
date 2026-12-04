@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "小队已被消灭。使用爆发或切换路线以避开碰撞。",
   "Sblocchi: {n}/6 · corse ≥30 s": "已解锁：{n}/6 · 每局≥30秒",
   "Impostazioni": "设置",
-  "Chiudi": "关闭"
+  "Chiudi": "关闭",
+  "ONDATE": "波次",
+  "Combatti. Potenzia. Riparti.": "战斗、升级、再出发。",
+  "Risparmia e continua": "存钱并继续",
+  "Monete della corsa: {n}": "本局金币：{n}",
+  "Protezione": "防护",
+  "Arma per questa corsa": "本局使用的武器",
+  "+{n} soldati": "+{n}名士兵",
+  "Blocca {n} proiettili": "抵挡{n}发子弹",
+  "+{n}% danno base": "基础伤害+{n}%",
+  "Supera le ondate.": "抵御敌人波次。",
+  "Scegli il prossimo potenziamento.": "选择下一项升级。"
 }

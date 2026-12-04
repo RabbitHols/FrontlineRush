@@ -148,5 +148,16 @@
   "La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.": "Ton escouade a été éliminée. Utilise la rafale ou change de voie pour éviter les chocs.",
   "Sblocchi: {n}/6 · corse ≥30 s": "Déblocages : {n}/6 · parties ≥30 s",
   "Impostazioni": "Paramètres",
-  "Chiudi": "Fermer"
+  "Chiudi": "Fermer",
+  "ONDATE": "VAGUES",
+  "Combatti. Potenzia. Riparti.": "Combats. Améliore. Recommence.",
+  "Risparmia e continua": "Économiser et continuer",
+  "Monete della corsa: {n}": "Pièces de la partie : {n}",
+  "Protezione": "Protection",
+  "Arma per questa corsa": "Arme pour cette partie",
+  "+{n} soldati": "+{n} soldats",
+  "Blocca {n} proiettili": "Bloque {n} projectiles",
+  "+{n}% danno base": "+{n}% de dégâts de base",
+  "Supera le ondate.": "Survis aux vagues.",
+  "Scegli il prossimo potenziamento.": "Choisis ta prochaine amélioration."
 }
