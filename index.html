@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101f2a" />
+  <meta name="description" content="Guida la squadra, attraversa i moltiplicatori e sopravvivi alle ondate infinite. Un arcade 3D da giocare con un dito." />
+  <title>Frontline Rush — Guida la tua squadra</title>
+</head>
+<body>
+  <canvas id="game" aria-label="Campo di battaglia. Trascina in tutte le direzioni, oppure usa frecce o WASD. Avanti e indietro entro la fascia di manovra." tabindex="0"></canvas>
+  <div id="vignette"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Frontline Rush, inizio"><span class="brand-mark">F<span>R</span></span><span class="brand-name">FRONTLINE<span>RUSH</span></span></a>
+    <div class="top-actions"><div class="wallet"><span class="coin">✦</span><strong id="coins">0</strong></div><button id="sound" class="icon-btn" aria-label="Disattiva audio" title="Audio">♪</button><button id="pause" class="icon-btn" aria-label="Pausa" title="Pausa" hidden>Ⅱ</button></div>
+  </header>
+  <div id="hud" hidden>
+    <div class="mission-row"><span id="mission">OPERAZIONE 01</span><span id="progress-label">0%</span></div><div class="progress-track"><div id="progress"></div></div>
+    <div class="live-stats"><div><span class="stat-icon">▥</span><strong id="army">12</strong><span>TRUPPE / 50</span></div><div><span class="stat-icon orange">⌖</span><strong id="kills">0</strong><span>ELIMINATI</span></div></div>
+    <div id="wave-status" role="status">CORSA ENDLESS</div>
+  </div>
+  <div class="side-label">ENDLESS <span id="side-stage">SUPERA IL TUO RECORD</span></div>
+  <main id="home" class="screen">
+    <div class="intro"><div class="eyebrow"><span></span> SCHIERA. MOLTIPLICA. CONQUISTA.</div><h1>FRONTLINE<br><em>RUSH</em><span class="title-dot">.</span></h1><p>Una corsa senza fine.<br>Quanto riesci a resistere?</p><button id="play" class="primary" disabled><span id="play-label">CARICAMENTO…</span><span class="button-symbol">▶</span></button><div class="control-tip"><span class="drag-icon">✥</span> Trascina in 4 direzioni · Frecce / WASD</div></div>
+    <div class="loadout"><label class="language-picker"><span>Lingua</span><select id="language" aria-label="Lingua" disabled></select></label><div class="loadout-heading"><span>PREPARA LA SQUADRA</span><span id="level-label">ENDLESS</span></div><div class="endless-records"><div><small>RECORD TEMPO</small><strong id="best-time">00:00</strong></div><div><small>ONDATA</small><strong id="best-wave">0</strong></div><div><small>ELIMINATI</small><strong id="best-kills">0</strong></div></div><p id="stage-detail"></p><div class="upgrades"><button id="upgrade-army" class="upgrade"><span class="upgrade-icon">▥</span><span><b>Rinforzi</b><small id="army-tier">12 truppe iniziali</small></span><span class="price"><span>✦</span> <b id="army-cost">60</b></span></button><button id="upgrade-power" class="upgrade"><span class="upgrade-icon power">⌖</span><span><b>Potenza</b><small id="power-tier">Danno livello 1</small></span><span class="price"><span>✦</span> <b id="power-cost">60</b></span></button></div><p id="save-status" role="status">Progressi salvati su questo dispositivo</p></div>
+  </main>
+  <div id="play-hint" hidden><span>✥</span> ← → CAMBIA CORSIA · ↑ ↓ AVANZA / ARRETRA</div>
+  <div id="maneuver" aria-label="Posizione nella fascia di manovra" hidden><span>AVANTI</span><div class="maneuver-track"><i id="maneuver-dot"></i></div><span>INDIETRO</span></div>
+  <div id="toast" role="status"></div>
+  <section id="pause-screen" class="modal-backdrop" hidden><div class="modal"><div class="eyebrow">PRENDI FIATO</div><h2>In pausa<span>.</span></h2><p>La tua squadra ti aspetta.</p><button id="resume" class="primary">RIPRENDI <span>▶</span></button><button id="quit" class="secondary">Torna alla base</button></div></section>
+  <section id="result" class="modal-backdrop" hidden><div class="modal"><div id="result-eyebrow" class="eyebrow">CORSA TERMINATA</div><div id="result-medal">✦</div><h2 id="result-title">Nuovo record<span>!</span></h2><p id="result-description">Il settore è tuo. Preparati alla prossima sfida.</p><div class="result-stats"><div><small>RICOMPENSA</small><strong class="gold" id="reward">+120</strong></div><div><small>ELIMINATI</small><strong id="result-kills">24</strong></div></div><button id="continue" class="primary">TORNA ALLA BASE <span>⌂</span></button></div></section>
+  <footer id="footer"><span>UN DITO. TUTTO UN ESERCITO.</span><span>ENDLESS · ONDATE INFINITE</span></footer>
+  <div id="lane-controls" hidden><button id="lane-left" aria-label="Corsia sinistra">←</button><button id="lane-right" aria-label="Corsia destra">→</button></div>
+<script src="https://www.youtube.com/game_api/v1"></script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

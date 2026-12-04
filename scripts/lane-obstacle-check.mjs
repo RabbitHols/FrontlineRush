@@ -1,0 +1,41 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+const b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const errors=[],audioFiles=[];
+try{
+ const p=await b.newPage({locale:'it-IT',viewport:{width:1280,height:900}});p.setDefaultTimeout(45000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});p.on('request',r=>{if(r.url().includes('/audio/'))audioFiles.push(r.url().split('/').pop());});
+ await p.goto('http://127.0.0.1:5173',{waitUntil:'networkidle'});await p.locator('#play').filter({hasText:'INIZIA'}).waitFor();await p.locator('#play').click();await p.waitForFunction(()=>window.__frontline.combatAudio.shotsPlayed>0);
+ await p.evaluate(()=>{const g=window.__frontline.game;g.enemies=[];g.gates=[];g.obstacles=[];g.enemyBullets=[];g.formations.clear();});
+ await p.keyboard.down('ArrowLeft');await p.waitForFunction(()=>Math.abs(window.__frontline.game.x+2.35)<.01);await p.keyboard.up('ArrowLeft');
+ await p.locator('#lane-right').click();await p.waitForFunction(()=>Math.abs(window.__frontline.game.x-2.35)<.01);
+ assert.deepEqual([...audioFiles].sort(),['kenney-loss.wav','power-upp.mp3','rubberduck-shot.wav']);
+ const audio=await p.evaluate(()=>({shots:window.__frontline.combatAudio.buffers.map(b=>b.duration),powerup:window.__frontline.combatAudio.powerup.duration}));assert.equal(audio.shots.length,1);assert.equal(audio.shots[0],.18);assert.ok(audio.powerup>.7);
+ assert.ok(await p.evaluate(()=>window.__frontline.combatAudio.musicNotes>0));
+ await p.evaluate(()=>{const a=window.__frontline.combatAudio;a.stop();if(a.tones.size||a.voices.size)throw new Error('Audio did not stop');});
+ const gunLimit=await p.evaluate(()=>{const a=window.__frontline.combatAudio;a.stop();const before=a.shotsPlayed;for(let i=0;i<100;i++){a.shoot();a.enemyShoot();}const result={shots:a.shotsPlayed-before,voices:a.voices.size};a.stop();a.shoot();const restart=a.shotsPlayed-before;a.stop();return {...result,restart};});
+ assert.deepEqual(gunLimit,{shots:1,voices:1,restart:2});
+ const lossVoices=await p.evaluate(()=>{const a=window.__frontline.combatAudio;a.stop();for(let i=0;i<100;i++)a.impact(true);const count=a.voices.size;a.stop();return count;});assert.equal(lossVoices,1);
+ const initial=await p.evaluate(()=>{
+  const {game:g,world:w}=window.__frontline;g.phase='paused';g.soldiers=50;g.troops.reset(50);g.x=g.targetX=2.35;g.offset=g.targetOffset=0;g.bullets=[];g.events=[];
+  g.obstacles=[{id:80,distance:g.playerDistance+10,passed:false,left:{kind:'wall',cost:0},right:{kind:'bars',cost:5}}];
+  g.phase='playing';g.shotTimer=0;g.update(.01);for(let i=0;i<8;i++)g.update(1/60);g.phase='paused';w.rebuild();w.update(.2,g.elapsed);
+  document.getElementById('army').textContent='50';document.getElementById('play-hint').hidden=true;document.getElementById('toast').classList.remove('visible');
+  return {army:g.soldiers,shots:g.bullets.length,cores:w.playerBullets.count,glows:w.tracerGlow.count,rows:w.obstacleMeshes.size};
+ });assert.deepEqual(initial,{army:50,shots:5,cores:5,glows:5,rows:1});
+ await p.waitForFunction(()=>[...window.__frontline.world.obstacleMeshes.values()].every(r=>r.getChildMeshes().filter(m=>m.name==='obstacle-label').every(m=>m.material.isReady(m))));
+ await p.waitForTimeout(100);
+ await p.screenshot({path:'artifacts/two-lanes-mandatory-barrier.png'});
+ const crossed=await p.evaluate(()=>{const g=window.__frontline.game,o=g.obstacles[0];g.distance=o.distance-g.offset-.61;g.phase='playing';g.update(.01);g.phase='paused';document.getElementById('army').textContent=String(g.soldiers);return {army:g.soldiers,broken:o.brokenLane};});
+ assert.deepEqual(crossed,{army:45,broken:1});await p.waitForFunction(()=>window.__frontline.world.squad.pendingLosses===5);
+ await p.evaluate(()=>window.__frontline.world.update(.2,3));await p.screenshot({path:'artifacts/barrier-casualties.png'});
+ await p.setViewportSize({width:390,height:844});
+ await p.evaluate(()=>{const {game:g,world:w}=window.__frontline;g.obstacles=[];g.enemies=[];g.enemyBullets=[];g.gates=[];g.soldiers=12;g.troops.reset(12);g.phase='playing';w.rebuild();w.resize();});
+ const cdp=await p.context().newCDPSession(p);
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:80,y:500}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForFunction(()=>Math.abs(window.__frontline.game.x+2.35)<.01);
+ await p.locator('#lane-right').click();await p.waitForFunction(()=>Math.abs(window.__frontline.game.x-2.35)<.01);
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await p.screenshot({path:'artifacts/two-lanes-mobile.png'});
+ await p.evaluate(()=>{const {game:g,world:w}=window.__frontline;g.phase='paused';g.soldiers=12;g.troops.reset(12);g.x=g.targetX=-2.35;g.offset=g.targetOffset=0;g.obstacles=[{id:99,distance:g.playerDistance+.6,passed:false,left:{kind:'wall',cost:0},right:{kind:'bars',cost:3}}];g.phase='playing';g.update(.01);});
+ await p.waitForFunction(()=>window.__frontline.world.squad.pendingLosses>0);assert.equal(await p.locator('#result').isVisible(),false);await p.locator('#result').waitFor({state:'visible'});assert.match(await p.locator('#result-description').innerText(),/muro/);
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,audioFiles,audio,initial,crossed,errors},null,2));
+}finally{await b.close();}

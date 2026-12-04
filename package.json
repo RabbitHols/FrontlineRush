@@ -1,0 +1,26 @@
+{
+  "name": "frontline-rush",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "build:release": "tsc --noEmit && vite build --mode release",
+    "test": "node --import tsx --test src/*.test.ts",
+    "assets": "python3 scripts/generate-soldiers.py && python3 scripts/generate-environment.py && python3 scripts/prepare-audio.py",
+    "balance": "node --import tsx scripts/balance.ts",
+    "build:pages": "tsc --noEmit && vite build --mode release --base=/FrontlineRush/ && node scripts/prepare-pages.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^8.0.0",
+    "@babylonjs/loaders": "^8.56.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0",
+    "@playwright/test": "^1.51.0"
+  }
+}

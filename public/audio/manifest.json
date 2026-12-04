@@ -1,0 +1,183 @@
+{
+  "provenance": "Active user-* samples are edited from seconds 5\u201310 of the supplied MP3. Older downloaded CC0 samples retained as inactive source assets. Mono 48 kHz, short fades and peak normalization.",
+  "sounds": [
+    {
+      "file": "rifle-1.wav",
+      "seconds": 0.36,
+      "bytes": 34604,
+      "peak": 0.7,
+      "rms": 0.048,
+      "sha256": "aeeefb24313846c8efdba6412dc16fed0ebe6cd7cd23e0708d0086835ab27c01",
+      "source": "22-magnum.wav",
+      "cropStart": 0.22,
+      "author": "kurt",
+      "license": "CC0-1.0",
+      "url": "https://opengameart.org/content/gunshots"
+    },
+    {
+      "file": "rifle-2.wav",
+      "seconds": 0.36,
+      "bytes": 34604,
+      "peak": 0.7,
+      "rms": 0.0396,
+      "sha256": "b1894cb3731de72169be7fb9d5bc3c658394a1ad24ffe41dc933468b58a61a63",
+      "source": "22-magnum.wav",
+      "cropStart": 0.92,
+      "author": "kurt",
+      "license": "CC0-1.0",
+      "url": "https://opengameart.org/content/gunshots"
+    },
+    {
+      "file": "rifle-3.wav",
+      "seconds": 0.36,
+      "bytes": 34604,
+      "peak": 0.7,
+      "rms": 0.0389,
+      "sha256": "1d824882f6913e3f74d18a06eee628541975a32cf4afb63c77cf353154444087",
+      "source": "22-magnum.wav",
+      "cropStart": 1.65,
+      "author": "kurt",
+      "license": "CC0-1.0",
+      "url": "https://opengameart.org/content/gunshots"
+    },
+    {
+      "file": "jackpot.wav",
+      "seconds": 2.892,
+      "bytes": 277706,
+      "peak": 0.7,
+      "rms": 0.0919,
+      "sha256": "07dacc4b146bbde9e12941db58b2452af23f2da2fd18d4f15bed05b5f8c0a870",
+      "source": "jackpot.mp3",
+      "author": "Qvantor",
+      "license": "CC0-1.0",
+      "url": "https://freesound.org/people/Qvantor/sounds/878618/"
+    },
+    {
+      "file": "coin-payout.wav",
+      "seconds": 3.818,
+      "bytes": 366600,
+      "peak": 0.7,
+      "rms": 0.0971,
+      "sha256": "dbdb474ba28656a8a8630cc4b50cb0836a0fe8b289ed43461b62c7d587e86d45",
+      "source": "slot-payout.mp3",
+      "author": "jack126guy",
+      "license": "CC0-1.0",
+      "url": "https://freesound.org/people/jack126guy/sounds/361346/"
+    },
+    {
+      "file": "powerup.wav",
+      "seconds": 0.115,
+      "bytes": 11084,
+      "peak": 0.7,
+      "rms": 0.1027,
+      "sha256": "088eb0e77fce371f38dc3c1c57f1d60eb1bf518dad35c8746916c1fd36b94975",
+      "source": "slot-payout.mp3",
+      "cropStart": 0.496229,
+      "author": "jack126guy",
+      "license": "CC0-1.0",
+      "url": "https://freesound.org/people/jack126guy/sounds/361346/"
+    },
+    {
+      "file": "user-shot-1.wav",
+      "seconds": 0.09,
+      "bytes": 8684,
+      "peak": 0.7,
+      "rms": 0.2141,
+      "sha256": "a78776261be70e2436b506a09472e55079fac12f00be49027e35b53d1209da68",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 7.05,
+      "originalEnd": 7.14,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    },
+    {
+      "file": "user-shot-2.wav",
+      "seconds": 0.09,
+      "bytes": 8684,
+      "peak": 0.7,
+      "rms": 0.1878,
+      "sha256": "738f849d72d704b7fab0790cd1638f45c463e3dcff98c568c85db46fb7620b09",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 7.15,
+      "originalEnd": 7.24,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    },
+    {
+      "file": "user-shot-3.wav",
+      "seconds": 0.09,
+      "bytes": 8684,
+      "peak": 0.7,
+      "rms": 0.1983,
+      "sha256": "cf2dcf2cfb07926dfdfe2270e1c5a4f19204b9eb557ceba9296ad84ec7fb00d1",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 7.25,
+      "originalEnd": 7.34,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    },
+    {
+      "file": "user-powerup.wav",
+      "seconds": 0.115,
+      "bytes": 11084,
+      "peak": 0.7,
+      "rms": 0.219,
+      "sha256": "c28b2c08cd894a0faf42af74a3eebd5ae8bb95d8ca9c03b85b4088d647bcdb35",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 5.245,
+      "originalEnd": 5.36,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    },
+    {
+      "file": "user-impact.wav",
+      "seconds": 0.18,
+      "bytes": 17324,
+      "peak": 0.7,
+      "rms": 0.1854,
+      "sha256": "aff7a2306d4e7b68e6dad6f2bdcdd287ff8ab857ae2edbda642544acb88bf529",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 5.55,
+      "originalEnd": 5.73,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    },
+    {
+      "file": "user-reward.wav",
+      "seconds": 1.52,
+      "bytes": 145964,
+      "peak": 0.7,
+      "rms": 0.1338,
+      "sha256": "523a52c6297802d919bcd4ad86185ccfc76e2c712389f3dd88e26664569de419",
+      "source": "user-reference-5-10.wav",
+      "originalStart": 5.24,
+      "originalEnd": 6.76,
+      "author": "User-provided recording",
+      "license": "Not specified by the source attachment",
+      "sourceWindow": [
+        5,
+        10
+      ]
+    }
+  ]
+}

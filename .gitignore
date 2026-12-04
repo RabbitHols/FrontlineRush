@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.openai/
+*.log
+playwright-report/
+test-results/
+
+__pycache__/
+*.pyc
+
+artifacts/
+.DS_Store
+.env
+.env.*
+!.env.example

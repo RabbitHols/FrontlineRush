@@ -1,0 +1,28 @@
+{
+  "retrieved": "2026-12-04",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "files": [
+    {
+      "file": "22-magnum.wav",
+      "author": "kurt",
+      "page": "https://opengameart.org/content/gunshots",
+      "download": "https://opengameart.org/sites/default/files/22%20Magnum.wav",
+      "sha256": "132a491a1e52c30042cac867ff461fc895c1a31b5420dfff24f5af0f2185d5cc"
+    },
+    {
+      "file": "jackpot.mp3",
+      "author": "Qvantor",
+      "page": "https://freesound.org/people/Qvantor/sounds/878618/",
+      "download": "https://cdn.freesound.org/previews/878/878618_19512113-hq.mp3",
+      "sha256": "961461ea3f5a2d3bfdcab9db0e6c53ddb68fd772ea2b8ef051b6f4dd1e78a565"
+    },
+    {
+      "file": "slot-payout.mp3",
+      "author": "jack126guy",
+      "page": "https://freesound.org/people/jack126guy/sounds/361346/",
+      "download": "https://cdn.freesound.org/previews/361/361346_5506271-hq.mp3",
+      "sha256": "e88df32f0e49441893110506a0e430acdeb0eb639946ad898e8b7bf6bc971a6f"
+    }
+  ]
+}

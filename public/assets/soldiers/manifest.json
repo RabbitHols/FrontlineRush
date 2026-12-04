@@ -1,0 +1,50 @@
+{
+  "models": [
+    {
+      "file": "soldier-blue.glb",
+      "bytes": 260872,
+      "triangles": 6976,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-red.glb",
+      "bytes": 260872,
+      "triangles": 6976,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-crowd.glb",
+      "bytes": 112424,
+      "triangles": 2504,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-red-crowd.glb",
+      "bytes": 112424,
+      "triangles": 2504,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    }
+  ],
+  "source": "scripts/generate-soldiers.py",
+  "provenance": "Original models created for this project; no third-party geometry or textures."
+}
