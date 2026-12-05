@@ -28,7 +28,7 @@ export class CombatSpriteBatch {
           vec3 up=${directional?'normalize(finalWorld[2].xyz)':'cameraUp'};
           vec3 right=${directional?'normalize(cross(up,normalize(cameraPosition-center)))':'cameraRight'};
           vec3 p=center+right*position.x*length(finalWorld[0].xyz)+up*position.y*length(finalWorld[2].xyz);
-          vUV=uv;vOpacity=effectOpacity*(1.-smoothstep(65.,110.,distance(cameraPosition,center)));
+          vUV=uv;vOpacity=effectOpacity*(1.-smoothstep(110.,180.,distance(cameraPosition,center)));
           gl_Position=viewProjection*vec4(p,1.);
         }`,
       fragmentSource:`precision highp float;uniform sampler2D sprite;uniform vec3 tint;varying vec2 vUV;varying float vOpacity;
@@ -74,6 +74,7 @@ export class CombatEffects {
   readonly rounds:InstanceBatch;readonly heavyRounds:InstanceBatch;readonly grenades:InstanceBatch;
   readonly trails:CombatSpriteBatch;readonly heavyTrails:CombatSpriteBatch;readonly hostileTrails:CombatSpriteBatch;
   readonly flashes:CombatSpriteBatch;readonly impacts:CombatSpriteBatch;readonly smoke:CombatSpriteBatch;
+  readonly recruitTrails:CombatSpriteBatch;
   readonly enemyBulletMeshes=new Map<number,Mesh>();
   private enemyTemplate:Mesh;
   private flashesLive:Puff[]=[];private impactsLive:Puff[]=[];private smokeLive:Puff[]=[];
@@ -96,6 +97,7 @@ export class CombatEffects {
     this.flashes=new CombatSpriteBatch(scene,'muzzle-flashes',muzzle,'#ffe4a3',true);
     this.impacts=new CombatSpriteBatch(scene,'bullet-impacts',star,'#ffcf89');
     this.smoke=new CombatSpriteBatch(scene,'gun-smoke',smoke,'#a8a49a',false,'alpha');
+    this.recruitTrails=new CombatSpriteBatch(scene,'recruit-stream',trace,'#6edbff',true,'alpha');
     this.ready=Promise.all(loads).then(()=>{});
     scene.onDisposeObservable.addOnce(()=>textures.forEach(t=>t.dispose()));
   }
@@ -112,7 +114,10 @@ export class CombatEffects {
     const camera=this.scene.activeCamera!;
     Vector3.TransformNormalToRef(Vector3.RightReadOnly,camera.getWorldMatrix(),this.right);
     Vector3.TransformNormalToRef(Vector3.UpReadOnly,camera.getWorldMatrix(),this.up);
-    for(const batch of [this.trails,this.heavyTrails,this.hostileTrails,this.flashes,this.impacts,this.smoke])batch.camera(this.right,this.up);
+    for(const batch of [this.trails,this.heavyTrails,this.hostileTrails,this.flashes,this.impacts,this.smoke,this.recruitTrails])batch.camera(this.right,this.up);
+    this.recruitTrails.update(g.troops.units.filter(u=>u.joining&&u.delay<=0&&u.z> -28),u=>({
+      x:g.troops.center(g.x)+u.x,y:.65,z:3+g.offset+u.z-.45,width:.65,height:1.55,yaw:u.heading??0,alpha:.5,
+    }));
     const flying=g.bullets.filter(b=>!b.dead&&b.launched!==false),normal=flying.filter(b=>!b.empowered&&b.weapon!=='grenade'),heavy=flying.filter(b=>b.empowered&&b.weapon!=='grenade');
     const core=(b:Bullet)=>{const big=(b.scale??1)>1.5?1.8:1;return {x:b.x,y:b.y??.83,z:b.distance-g.distance+3,sx:(b.weapon==='heavy'?.18:.13)*big,sy:(b.weapon==='heavy'?.18:.13)*big,sz:(b.empowered?.6:.42)*big,yaw:Math.atan2(b.vx??0,42)};};
     this.rounds.update(normal,core);this.heavyRounds.update(heavy,core);
@@ -131,7 +136,7 @@ export class CombatEffects {
     this.smoke.update(this.smokeLive,p=>({...p,width:p.size+p.age*1.6,height:p.size+p.age*1.6,alpha:.22*(1-p.age/p.life)}));
   }
   clear(){
-    for(const batch of [this.rounds,this.heavyRounds,this.grenades,this.trails,this.heavyTrails,this.hostileTrails,this.flashes,this.impacts,this.smoke])batch.clear();
+    for(const batch of [this.rounds,this.heavyRounds,this.grenades,this.trails,this.heavyTrails,this.hostileTrails,this.flashes,this.impacts,this.smoke,this.recruitTrails])batch.clear();
     this.flashesLive=[];this.impactsLive=[];this.smokeLive=[];
     for(const m of this.enemyBulletMeshes.values())m.dispose();this.enemyBulletMeshes.clear();
   }

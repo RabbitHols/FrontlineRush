@@ -1,7 +1,7 @@
 /** Squads grow into the hundreds through the "+1" corridor and growing gates. */
 export const ARMY_CAP=999;
 /** At most this many soldiers are drawn and simulated as units; the HUD shows the real count. */
-export const VISIBLE_SQUAD=80;
+export const VISIBLE_SQUAD=96;
 /** Permanent upgrades raise the starting squad up to this size. */
 export const START_CAP=60;
 /** Every infantry unit, ours and theirs, is drawn at this one size whatever the crowd size. */

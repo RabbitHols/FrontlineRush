@@ -103,8 +103,9 @@ test('stylized volleys use few muzzle-linked tracers while retaining full squad 
 test('reinforcements run from behind at full size, join their slots, and freeze in pause',()=>{
  const g=new Game(freshSave(),11);g.start();g.enemies=[];g.formations.clear();Object.defineProperty(g,'spawnWave',{value:()=>{}});g.powerups=[];Object.defineProperty(g,'nextPowerup',{value:Infinity,writable:true});const previous=new Set(g.troops.units.map(u=>u.id));
  const gate=g.gates[0];g.x=g.targetX=gate.left.op==='×'?-2:2;g.distance=8;g.update(.01);g.gates=[];g.obstacles=[];
- const recruits=g.troops.units.filter(u=>!previous.has(u.id));assert.ok(recruits.length>0);assert.ok(recruits.every(u=>u.joining&&u.z< -19&&u.scale>.3));
- const z=recruits[0].z;for(let i=0;i<30;i++){g.update(1/60);g.events=[];}assert.ok(recruits[0].z>z+5);assert.ok(recruits.some(u=>u.joining));
+ const recruits=g.troops.units.filter(u=>!previous.has(u.id));assert.ok(recruits.length>0);assert.ok(recruits.every(u=>u.joining&&u.z< -g.troops.depth&&u.scale>.3));
+ assert.ok(recruits.every(u=>Math.abs(u.x)<.5),'reinforcements enter through a narrow stream');
+ const z=recruits[0].z;for(let i=0;i<30;i++){g.update(1/60);g.events=[];}assert.ok(recruits[0].z>z+2);assert.ok(recruits.some(u=>u.joining));
  g.phase='paused';const frozen=JSON.stringify(g.troops.units);g.update(.05);assert.equal(JSON.stringify(g.troops.units),frozen);g.phase='playing';
  for(let i=0;i<150;i++){g.update(1/60);g.events=[];}
  assert.ok(g.troops.units.every(u=>!u.joining));for(let i=0;i<g.troops.units.length;i++){const u=g.troops.units[i],target=slot(i,g.soldiers);assert.ok(Math.abs(u.x-target.x)<.01&&Math.abs(u.z-target.z)<.01);}

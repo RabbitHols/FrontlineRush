@@ -89,8 +89,16 @@ def geometry(team, weapon):
             color = np.array(mat['pbrMetallicRoughness']['baseColorFactor'])
             if mat['name'] == 'Character_Main': color = linear('1676ED' if team == 'blue' else 'E24640')
             if mat['name'] == 'Pants': color = linear('2452A0' if team == 'blue' else '9C3037')
+            # Team-coloured helmets remain readable in a packed crowd from above.
+            if node['name'] == 'Head' and mat['name'] in ('Black', 'Character_Main'): color = linear('389CF9' if team == 'blue' else 'F14C45')
+            if node['name'] == 'Head' and mat['name'] == 'Grey': color = linear('BDE9FF')
+            if mat['name'] == 'Skin': color = linear('EDC79A')
             col = np.tile(color, (len(pos), 1))
             if 'COLOR_0' in a: col *= read(a['COLOR_0'])
+            # The crown/back of the head belongs to Body, not the rigid Head attachment.
+            # Keep boots, gloves and equipment dark while colouring that upper silhouette.
+            if node['name'] == 'Body' and mat['name'] == 'Black':
+                col[pos[:, 1] > 1.85] = linear('389CF9' if team == 'blue' else 'F14C45')
             if rigid:
                 pos = (transform @ np.c_[pos, np.ones(len(pos))].T).T[:, :3]
                 norm = (np.linalg.inv(transform[:3, :3]).T @ norm.T).T

@@ -29,7 +29,7 @@ test('rear explosions launch front casualties and do not leave interior holes',(
  assert.ok(g.events.filter(e=>e.type==='kill').every(e=>e.victim));
  const slots=g.enemies.map(e=>e.slotZ);g.phase='paused';g.update(1);assert.deepEqual(g.enemies.map(e=>e.slotZ),slots);
 });
-test('the crowd stays a rounded mass on the ground: no holes, no stacking, not a grid',()=>{
+test('waiting ranks retain a broad front with no holes or stacking after casualties',()=>{
  const {g,group}=setup(),rear=g.enemies[20];
  g.bullets=[{id:902,x:rear.x,distance:rear.distance-.6,damage:group.unitHp*3,dead:false,lane:rear.lane}];g.update(.05);
  for(let i=0;i<40;i++)g.update(.05);
@@ -38,8 +38,7 @@ test('the crowd stays a rounded mass on the ground: no holes, no stacking, not a
   const nearest=Math.min(...units.filter(b=>b!==a).map(b=>Math.hypot(a.slotX-b.slotX,a.slotZ-b.slotZ)));
   assert.ok(nearest>spacing*.55,'nobody stands inside a neighbour');assert.ok(nearest<spacing*1.6,'no hole in the mass');
  }
- // Rounded front: the outermost units stand further back than the centre of the front.
+ // The waiting front fills the lane instead of narrowing to a circular nose.
  const frontRow=units.filter(e=>e.slotZ<spacing),wide=Math.max(...units.map(e=>Math.abs(e.slotX)));
- assert.ok(frontRow.every(e=>Math.abs(e.slotX)<wide-spacing*.3),'the front is round, not a straight rank');
- assert.ok(new Set(units.map(e=>e.slotX.toFixed(2))).size>units.length*.6,'no straight columns');
+ assert.ok(frontRow.length>=3&&Math.max(...frontRow.map(e=>Math.abs(e.slotX)))>wide-spacing*.3,'the front remains broad');
 });

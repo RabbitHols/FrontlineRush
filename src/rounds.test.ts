@@ -63,7 +63,7 @@ test('opening: a ×3 portal on the current lane after about 3 s, then a large we
  assert.ok(g.elapsed<3.5);
  // The crowd marches in from the fog, then keeps its normal pace for the last stretch.
  const e=g.enemies[0],group=g.formations.get(e.wave)!,gap=e.distance-g.playerDistance,planned=group.approachGap??gap;
- assert.ok(gap>ENEMY_HORIZON-6&&gap>planned+30,'the crowd starts out in the fog');
+ assert.ok(gap>ENEMY_HORIZON-6&&gap>planned+10,'the crowd enters from beyond the camera before its final approach');
  const arrival=(gap-planned)/(5.2+e.speed+APPROACH_BOOST)+planned/(5.2+e.speed);assert.ok(g.elapsed+arrival<10.5,'battle within 10 s of start');
 });
 test('rescue: once per run, the first lost heart brings ten visible reinforcements',()=>{

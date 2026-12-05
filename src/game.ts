@@ -12,7 +12,7 @@ import {runReward} from './economy';
 import {WEAPONS,WEAPON_MODES,WEAPON_DURATION,RUN_WEAPON_COST,type WeaponMode,type GateChoice} from './weapons';
 import {TroopFormation,type Troop} from './troops';
 import {EnemyGrid} from './enemy-grid';
-import {INFANTRY_SEPARATION,fluidStep,blobSlots,ENEMY_SPACING,DENSE_SPACING,CROWD_HALF_WIDTH} from './crowd-fluid';
+import {INFANTRY_SEPARATION,fluidStep,blobSlots,rankSlots,ENEMY_SPACING,DENSE_SPACING,CROWD_HALF_WIDTH,type CrowdBlocker} from './crowd-fluid';
 import { VISIBLE_SQUAD,ARMY_CAP,SOLDIER_SCALE,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,squadDps,coastConfig,shotCount,startingArmy } from './progression';
 import { Director,initialPerformance,clamp,type Performance,type WavePlan } from './director';
 export {upgradeCost} from './progression';
@@ -265,16 +265,18 @@ export class Game{
       if(!group.caged&&this.elapsed<(group.releaseAt??0))continue;
       const members=this.enemies.filter(e=>!e.dead&&!e.boss&&e.wave===group.wave);
       if(!members.length)continue;
-      // Every crowd is a drop of liquid (crowd-fluid.ts): survivors keep their order front to back,
-      // flow forward into the gaps left by the fallen and push each other softly, on the ground.
-      const spacing=group.spacing??ENEMY_SPACING,rowStep=spacing*.87,sway=Math.sin(this.elapsed*2.1+group.wave)*.12;
-      members.sort((a,b)=>Math.round(a.slotZ/rowStep)-Math.round(b.slotZ/rowStep)||a.slotX-b.slotX);
-      const slots=blobSlots(members.length,spacing,CROWD_HALF_WIDTH);
+      // Waiting ranks hold their broad front, then deform as they reach the fight.
+      const spacing=group.spacing??ENEMY_SPACING,sway=Math.sin(this.elapsed*2.1+group.wave)*.12;
+      // Stable spawn order avoids reassigning neighbours when a moving row crosses a rounding boundary.
+      members.sort((a,b)=>a.id-b.id);
+      const slots=rankSlots(members.length,spacing,CROWD_HALF_WIDTH);
+      const contact=group.caged?0:clamp((12-(group.distance-this.playerDistance))/10,0,1);
+      const loose=contact>0?blobSlots(members.length,spacing,CROWD_HALF_WIDTH):slots;
       const bodies=members.map((enemy,index)=>{
         const target=slots[index],wave=Math.sin(this.elapsed*3+target.z*.8)*.06;
-        return {id:enemy.id,x:enemy.slotX,z:enemy.slotZ,tx:target.x+sway+wave,tz:target.z,enemy};
+        return {id:enemy.id,x:enemy.slotX,z:enemy.slotZ,tx:target.x+(loose[index].x-target.x)*contact+sway+wave,tz:target.z+(loose[index].z-target.z)*contact,enemy};
       });
-      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:5,halfWidth:CROWD_HALF_WIDTH+.1,iterations:6});
+      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:5,halfWidth:CROWD_HALF_WIDTH+.1,minZ:group.caged||this.rounds?0:undefined,iterations:6});
       for(const b of bodies){b.enemy.slotX=b.x;b.enemy.slotZ=b.z;}
     }
   }
@@ -284,7 +286,7 @@ export class Game{
       const units=this.enemies.filter(e=>!e.dead&&!e.boss&&!e.entry&&!e.escaped&&e.lane===lane);
       if(new Set(units.map(e=>e.wave)).size<2)continue;
       const bodies=units.map(enemy=>({id:enemy.id,x:enemy.x-lane*LANE_X,z:enemy.distance,tx:0,tz:0,enemy}));
-      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:0,halfWidth:CROWD_HALF_WIDTH+.1,iterations:12});
+      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:0,halfWidth:CROWD_HALF_WIDTH+.1,minZ:this.rounds&&lane===this.lane?this.playerDistance+.5:undefined,iterations:12});
       for(const b of bodies){
         const e=b.enemy,group=this.formations.get(e.wave);
         e.x=b.x+lane*LANE_X;e.distance=b.z;
@@ -454,11 +456,11 @@ export class Game{
     this.plans.push(plan);if(this.plans.length>32)this.plans.shift();this.waveStats=metrics();
     const obstacle=this.obstacles.find(o=>!o.passed&&o.distance<this.playerDistance+plan.gap+6);
     if(obstacle?.left.kind==='wall')plan.lane=1;else if(obstacle?.right.kind==='wall')plan.lane=-1;
-    // Every crowd is a rounded drop (crowd-fluid.ts blobSlots); dense ones pack closer, same size.
+    // Broad waiting ranks keep the road readable; contact deforms them without shrinking units.
     const dense=!!tutorial?.dense&&plan.kind!=='giant',caged=!!tutorial?.caged;
     const columns=plan.kind==='giant'?1:Math.min(plan.count,dense?HORDE_COLUMNS:5);
     const spacing=dense?DENSE_SPACING:ENEMY_SPACING;
-    const slots=plan.kind==='giant'?undefined:blobSlots(plan.count,spacing,CROWD_HALF_WIDTH);
+    const slots=plan.kind==='giant'?undefined:rankSlots(plan.count,spacing,CROWD_HALF_WIDTH);
     const halfWidth=slots?Math.max(...slots.map(p=>Math.abs(p.x))):1.5;
     const center=plan.lane*LANE_X;
     this.formations.set(this.wave,{lane:plan.lane,wave:this.wave,x:center,distance:this.playerDistance+plan.gap,speed:plan.speed,halfWidth,hp:plan.hp*plan.count,unitHp:plan.hp,columns,spacing,caged:caged||undefined,releaseAt:caged?Infinity:undefined});
@@ -756,7 +758,16 @@ export class Game{
     this.x+=(this.targetX-this.x)*Math.min(1,dt*16);
     this.targetOffset=clamp(this.targetOffset,-MANEUVER_BACK,MANEUVER_FORWARD);const shift=this.targetOffset-this.offset;
     this.offset+=Math.sign(shift)*Math.min(Math.abs(shift),MANEUVER_SPEED*dt);this.offset=clamp(this.offset,-Math.min(MANEUVER_BACK,this.distance),MANEUVER_FORWARD);
-    this.troops.update(dt,this.troops.center(this.x)-previousCenter,this.troops.center(this.x));
+    const blockers:CrowdBlocker[]=[];let frontGap=Infinity;
+    for(const enemy of this.enemies)if(!enemy.dead&&!enemy.entry&&!enemy.escaped&&enemy.lane===this.lane&&enemy.distance>=this.playerDistance)frontGap=Math.min(frontGap,enemy.distance-this.playerDistance);
+    for(const obstacle of this.obstacles)for(const lane of [-1,1] as const){
+      const side=lane<0?obstacle.left:obstacle.right,gap=obstacle.distance-this.playerDistance;
+      if(side.kind==='open'||obstacle.brokenLane===lane)continue;
+      if(!obstacle.passed&&lane===this.lane&&gap>=0)frontGap=Math.min(frontGap,gap);
+      if(side.kind==='wall'&&gap<12&&gap> -this.troops.depth-2)blockers.push({left:lane*LANE_X-2.025,right:lane*LANE_X+2.025,back:gap-.35,front:gap+.35});
+    }
+    for(const barrier of this.barricades)if(barrier.lane===this.lane)frontGap=Math.min(frontGap,barrier.distance-this.playerDistance);
+    this.troops.update(dt,this.troops.center(this.x)-previousCenter,this.troops.center(this.x),{pressure:clamp((22-frontGap)/16,0,1),blockers});
     const playerDistance=this.playerDistance;
     if(this.rounds)this.updateRounds(dt);else if(this.choreographed)this.updateSequence(dt);else this.updateTutorial();this.updateSkyRaid(dt);
     this.updateAmmoSupply();this.collectAmmo();
@@ -843,6 +854,10 @@ export class Game{
         const approaching=group.approachGap!==undefined&&group.distance-playerDistance>group.approachGap;
         if(!approaching)group.approachGap=undefined;
         group.distance-=dt*(group.speed+(approaching?APPROACH_BOOST:0));
+        // A defending crowd holds the contact line. Rear ranks fill the casualties' gaps
+        // instead of the entire formation origin marching through the allied army.
+        if(this.rounds&&group.lane===this.lane&&this.enemies.some(e=>e.wave===group.wave&&!e.dead&&!e.escaped&&!e.entry))
+          group.distance=Math.max(group.distance,playerDistance+.5);
       }
       group.x=group.lane*LANE_X;
     }

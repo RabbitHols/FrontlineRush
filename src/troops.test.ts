@@ -4,7 +4,7 @@ import {formation,slot,TroopFormation} from './troops';
 import {INFANTRY_SEPARATION} from './crowd-fluid';
 import {SOLDIER_SCALE,VISIBLE_SQUAD} from './progression';
 
-test('all 1–80 soldiers fit a filled, rounded footprint inside the bridge',()=>{
+test('all visible soldiers fit a filled, rounded footprint inside the bridge',()=>{
  for(let count=1;count<=VISIBLE_SQUAD;count++){
   const troops=new TroopFormation();troops.reset(count);const f=formation(count),units=troops.units;
   assert.equal(units.length,count);assert.equal(new Set(units.map(u=>`${u.x},${u.z}`)).size,count);

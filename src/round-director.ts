@@ -1,6 +1,6 @@
 import {clamp} from './director';
 import {PLAYER_SPEED,squadDps,type Lane} from './progression';
-import {blobDepth,CROWD_HALF_WIDTH,DENSE_SPACING} from './crowd-fluid';
+import {rankSlots,CROWD_HALF_WIDTH,DENSE_SPACING} from './crowd-fluid';
 
 /**
  * Enemy generation for round mode. Each rule follows published work on difficulty and pacing:
@@ -35,20 +35,20 @@ export const HORDE_DENSITY=12;
 export const MAX_GROUP=300;
 export const MAX_HORDE=1200;
 /** Dense crowds are about this many units across: a red carpet filling the lane. */
-export const HORDE_COLUMNS=9;
+export const HORDE_COLUMNS=Math.floor(CROWD_HALF_WIDTH*2/DENSE_SPACING)+1;
 /**
  * Enemies never appear out of nowhere. Moving groups spawn out in the fog at this distance and
  * march in faster (APPROACH_BOOST) until they reach their planned gap. The caged finale is placed
  * HORDE_LEAD further away and that much earlier, so it is met at the same moment.
  */
-export const ENEMY_HORIZON=80;
+export const ENEMY_HORIZON=50;
 export const APPROACH_BOOST=10;
 export const HORDE_LEAD=30;
 /** The barricade sits this far ahead; the horde breaks out by itself when the squad is this close. */
 export const BARRIER_GAP=46;
-export const BREAKOUT_GAP=14;
+export const BREAKOUT_GAP=3;
 /** Typical gap when the barricade is shot down, used for the horde's health budget. */
-export const RELEASE_GAP=26;
+export const RELEASE_GAP=12;
 /** Seconds of useful fire before contact, following the damage bands in projectiles.ts. */
 export function engagementSeconds(gap:number,speed:number){
   const effective=Math.min(gap,20)+.55*clamp(gap-20,0,10);
@@ -127,15 +127,16 @@ export class RoundDirector{
       // gives more time, while greed in the recruit lane lets the horde break out at BREAKOUT_GAP.
       const releaseSpeed=Math.min(3.6,2.6+.1*(r-1)),window=engagementSeconds(RELEASE_GAP,releaseSpeed);
       const base=Math.min(100,24+6*r),boss=r>=2&&r%2===0;
-      const corridor={from:6,to:BARRIER_GAP-BREAKOUT_GAP-4,step:2.6,value:state.army<20?2:1};
+      const corridor={from:6,to:BARRIER_GAP-RELEASE_GAP-6,step:2.6,value:state.army<20?2:1};
       const container=r>=2?{gap:BARRIER_GAP-8,hp:Math.min(60,20+4*r),reward:(r%2?'tank':'troops') as 'tank'|'troops'}:undefined;
-      // Fire from 40 units (20% damage band) reaches RELEASE_GAP with about .8 s of full damage.
-      const segment:HordeSegment={barrierGap:BARRIER_GAP,barrierHp:dps*clamp(.7+.05*r,.7,1.4),releaseSpeed,corridor,container};
+      // The barricade survives the distant volleys: the decisive break happens near the crowd.
+      // The horde's health above uses the shorter engagement window, keeping the close clash fair.
+      const segment:HordeSegment={barrierGap:BARRIER_GAP,barrierHp:dps*clamp(2.8+.08*r,2.8,3.8),releaseSpeed,corridor,container};
       const approach=(BARRIER_GAP-RELEASE_GAP)/PLAYER_SPEED;
       const horde=make('horde',lane,BARRIER_GAP+1.5,base,r>=3?2:0,dps*window*f*(boss?.85:1.1),{caged:true,speed:releaseSpeed,segment,eta:approach+RELEASE_GAP/(PLAYER_SPEED+releaseSpeed)});
       if(!boss)return [horde];
       // The giant waits at the back of the horde, visible from the start of the approach.
-      const depth=blobDepth(horde.count,DENSE_SPACING,CROWD_HALF_WIDTH),bossGap=BARRIER_GAP+depth+4;
+      const depth=Math.max(...rankSlots(horde.count,DENSE_SPACING,CROWD_HALF_WIDTH).map(p=>p.z)),bossGap=BARRIER_GAP+depth+4;
       const giant=make('giant',lane,bossGap,1,0,dps*window*f*(r%4===0?.9:.55),{boss:true,caged:true,speed:1.7,eta:approach+(bossGap-BARRIER_GAP+RELEASE_GAP)/(PLAYER_SPEED+1.7)});
       return [horde,giant];
     }

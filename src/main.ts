@@ -295,7 +295,7 @@ try {
       else if(event.type==='muzzle'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);}
       else if(event.type==='shot'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);if(audioAllowed() && (platform.cloud || !document.hidden))combatAudio.shoot();}
       else if(event.type==='gate'){
-        if(!event.rejected){world.burst(event.x,z,(event.gain??0)<0?'red':'blue',16);playCasino(event.multiplier?'multiplier':'bonus');}}
+        if(!event.rejected){world.burst(event.x,z,(event.gain??0)<0?'red':'blue',16);if((event.gain??0)>0)world.reinforcementPulse(event.x,z);playCasino(event.multiplier?'multiplier':'bonus');}}
       else if(event.type==='hit'){world.impact(event.x,z);if(audioAllowed())combatAudio.impact();}
       else if(event.type==='obstacle'){world.burst(event.x,z,'red',18);}
       else if(event.type==='tutorial'){void save();}
@@ -313,7 +313,7 @@ try {
       else if(event.type==='barricade-break'){world.explosion(event.x,z);world.breakCrate(event.x,z,'yellow');world.burst(event.x,z,'white',18);navigator.vibrate?.(event.text==='shot'?60:[80,40,80]);if(audioAllowed()){combatAudio.explosion();if(event.text!=='shot')combatAudio.warning();}}
       else if(event.type==='drop-land'||event.type==='entry-land'){world.burst(event.x,z,'yellow',4);}
       else if(event.type==='drop-contact'&&event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'yellow',3);}
-      else if(event.type==='powerup'){world.burst(event.x,z,'yellow',16);playCasino('bonus');}
+      else if(event.type==='powerup'){world.burst(event.x,z,'yellow',16);world.reinforcementPulse(world.player.position.x,world.player.position.z);playCasino('bonus');}
       else if(event.type==='explosion'){world.explosion(event.x,z);if(!event.silent&&audioAllowed())combatAudio.explosion();}
       else if(event.type==='kill'){if(event.victim)world.launchEnemy(event.victim.id,event.x,z,event.victim.scale,event.victim.blastX,event.victim.blastDistance-game.distance+3);else if(event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'yellow',2);}}
       else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'blue',2);}

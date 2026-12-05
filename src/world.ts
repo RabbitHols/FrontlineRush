@@ -5,20 +5,20 @@ import {gateCopy} from './gate-presentation';
 import {t} from './i18n';
 import {InstanceBatch} from './instance-batch';
 import {CombatEffects} from './combat-effects';
-import {formation} from './troops';
-import { Engine, Scene, Color3, Color4, Vector3, Matrix, FreeCamera, Camera, HemisphericLight, DirectionalLight, MeshBuilder, Mesh, StandardMaterial, TransformNode, DynamicTexture, ShadowGenerator } from '@babylonjs/core';
+import {DistantCrowd} from './distant-crowd';
+import { Engine, Scene, Color3, Color4, Vector3, FreeCamera, Camera, HemisphericLight, DirectionalLight, MeshBuilder, Mesh, StandardMaterial, TransformNode, DynamicTexture, ShadowGenerator } from '@babylonjs/core';
 import { BARRICADE_DISPLAY,type Game,type Obstacle,type ShootPowerup,type Pickup,type Enemy } from './game';
 import type { GateChoice } from './weapons';
 import { PropLibrary } from './props';
 import { Squad } from './squad';
 import { SoldierAssets } from './soldier-assets';
 import { CoastalEnvironment } from './environment';
-import { PLAYER_SPEED,VISIBLE_SQUAD } from './progression';
+import { PLAYER_SPEED } from './progression';
 /** Nearest infantry drawn with the full animated model; the rest of a horde uses a light figure. */
 export const FULL_ENEMIES=120;
 export const MAX_AIRBORNE=48;
 /** Chase camera, tuned for portrait phones. */
-export const CAMERA={height:17,back:-16,target:9};
+export const CAMERA={height:48,back:-52,target:8};
 const SPARK_LIMIT=360;
 type Spark={x:number;y:number;z:number;vx:number;vy:number;vz:number;life:number;color:string};
 export class World {
@@ -27,6 +27,7 @@ export class World {
   assets: SoldierAssets;
   coast: CoastalEnvironment;
   private assetsLoaded = false;
+  private cameraFocus=CAMERA.target;
   private shadows: ShadowGenerator;
   player: TransformNode; squad: Squad; enemyCrowd:Squad; combat:CombatEffects;obstacleMeshes=new Map<number,TransformNode>(); shooterRings:InstanceBatch;dropRings:InstanceBatch; healthBars=new Map<number,{root:TransformNode;fill:Mesh;ratio:number}>(); enemyMeshes = new Map<number, TransformNode>(); gateMeshes: TransformNode[] = [];
   private gateKey=''; private biomeId=0;
@@ -35,7 +36,8 @@ export class World {
   private ammoBoxes!:InstanceBatch;private ammoLabels!:InstanceBatch;
   private pickupBlocks!:InstanceBatch;private pickupFaces=new Map<number,InstanceBatch>();
   /** Far horde units: one low-poly figure per unit, all in one draw call. */
-  farCrowd!:InstanceBatch;
+  farCrowd!:DistantCrowd;
+  private crowdShadows!:InstanceBatch;
   private allyTank:TransformNode|undefined;
   private sparkBatches=new Map<string,InstanceBatch>();
   get playerBullets(){return this.combat.rounds;}
@@ -113,12 +115,17 @@ export class World {
     const mesh=MeshBuilder.CreateTorus('blast-wave',{diameter:1,thickness:.15,tessellation:24},this.scene);
     mesh.material=this.mats.yellow;mesh.position.set(x,.2,z);this.blasts.push({mesh,age:0});
   }
+  reinforcementPulse(x:number,z:number){
+    if(this.blasts.length>=24)return;
+    const ring=MeshBuilder.CreateTorus('reinforcement-pulse',{diameter:1.4,thickness:.08,tessellation:24},this.scene);
+    ring.material=this.mats.helmet;ring.position.set(x,.12,z);this.blasts.push({mesh:ring,age:0});
+  }
   scenery: {node: TransformNode; z: number}[] = []; sparks: Spark[] = [];
   mats: Record<string, StandardMaterial> = {}; shadow: StandardMaterial; previewDistance = 0;
   constructor(public canvas: HTMLCanvasElement, public game: Game) {
     this.engine = new Engine(canvas, true, {stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance'});
-    this.scene = new Scene(this.engine); this.scene.clearColor = Color4.FromHexString('#86b9baff'); this.scene.fogMode = Scene.FOGMODE_LINEAR; this.scene.fogStart = 45; this.scene.fogEnd = 100; this.scene.fogColor = Color3.FromHexString('#86b9ba');
-    this.camera = new FreeCamera('camera', new Vector3(0, 15, -18), this.scene); this.camera.setTarget(new Vector3(0, 0, 14)); this.camera.mode = Camera.PERSPECTIVE_CAMERA; this.camera.minZ = .1; this.camera.maxZ = 180;
+    this.scene = new Scene(this.engine); this.scene.clearColor = Color4.FromHexString('#86b9baff'); this.scene.fogMode = Scene.FOGMODE_LINEAR; this.scene.fogStart = 110; this.scene.fogEnd = 175; this.scene.fogColor = Color3.FromHexString('#86b9ba');
+    this.camera = new FreeCamera('camera', new Vector3(0, CAMERA.height, CAMERA.back), this.scene); this.camera.setTarget(new Vector3(0, 0, CAMERA.target)); this.camera.mode = Camera.PERSPECTIVE_CAMERA; this.camera.minZ = .1; this.camera.maxZ = 230;
     const light = new HemisphericLight('ambient', new Vector3(.3, 1, -.4), this.scene); light.intensity = .7; light.groundColor = Color3.FromHexString('#657180');
     const sun = new DirectionalLight('sun', new Vector3(-.6, -1, .6), this.scene); sun.intensity = 1.15; sun.position.set(-12, 25, -10); sun.shadowFrustumSize = 48; sun.shadowMinZ = 1; sun.shadowMaxZ = 100;
     this.shadows = new ShadowGenerator(1024, sun); this.shadows.usePercentageCloserFiltering = true; this.shadows.filteringQuality = ShadowGenerator.QUALITY_LOW; this.shadows.bias = .001; this.shadows.normalBias = .025; this.shadows.setDarkness(.3);
@@ -135,7 +142,7 @@ export class World {
     this.enemyCrowd=new Squad(this.scene,new TransformNode('enemy-crowd',this.scene),'red');
     this.combat=new CombatEffects(this.scene);
     this.props=new PropLibrary(this.scene);
-    const block=MeshBuilder.CreateBox('pickup-blocks',{width:1.75,height:1.05,depth:.3},this.scene);block.material=this.mats.blueDark;this.pickupBlocks=new InstanceBatch(block);
+    const block=MeshBuilder.CreateBox('pickup-blocks',{width:3.85,height:1.3,depth:.3},this.scene);block.material=this.mats.blueDark;this.pickupBlocks=new InstanceBatch(block);
     const ammoBox=MeshBuilder.CreateBox('ammo-crates',{width:1.55,height:.9,depth:1.05},this.scene);
     ammoBox.material=this.material('ammo-crate','#4b7546');this.ammoBoxes=new InstanceBatch(ammoBox);
     const ammoTexture=new DynamicTexture('ammo-label',{width:256,height:160},this.scene,false),ac=ammoTexture.getContext() as CanvasRenderingContext2D;
@@ -144,17 +151,10 @@ export class World {
     ac.font='900 62px Arial';ac.textAlign='center';ac.textBaseline='middle';ac.fillText('+'+AMMO_REFILL,181,86,120);ammoTexture.update();
     const ammoMat=new StandardMaterial('ammo-label',this.scene);ammoMat.diffuseTexture=ammoTexture;ammoMat.emissiveColor=Color3.White();ammoMat.disableLighting=true;
     const ammoFace=MeshBuilder.CreatePlane('ammo-labels',{width:1.48,height:.88,sideOrientation:Mesh.DOUBLESIDE},this.scene);ammoFace.material=ammoMat;this.ammoLabels=new InstanceBatch(ammoFace);
-    // A low-poly soldier silhouette for the far horde: body, head and helmet in one mesh.
-    const body=MeshBuilder.CreateCylinder('horde-body',{height:.95,diameterTop:.42,diameterBottom:.52,tessellation:6},this.scene);body.position.y=.55;
-    const head=MeshBuilder.CreateSphere('horde-head',{diameter:.44,segments:3},this.scene);head.position.y=1.22;
-    const figure=Mesh.MergeMeshes([body,head],true)!;figure.name='far-horde';
-    // Match the full model's grounded 2.05-unit height. The old 1.44 divisor
-    // measured the top from the origin, not height: the feet started at y=.075.
-    const bounds=figure.getBoundingInfo().boundingBox;
-    const scale=2.05/(bounds.maximum.y-bounds.minimum.y);
-    figure.bakeTransformIntoVertices(Matrix.Translation(0,-bounds.minimum.y,0).multiply(Matrix.Scaling(scale,scale,scale)));
-
-    const hordeMat=this.material('far-horde','#cf3a32');hordeMat.emissiveColor=Color3.FromHexString('#3a0a08');figure.material=hordeMat;this.farCrowd=new InstanceBatch(figure);
+    this.farCrowd=new DistantCrowd(this.scene);
+    const footprint=MeshBuilder.CreateDisc('crowd-ground-shadows',{radius:.42,tessellation:12},this.scene);
+    footprint.rotation.x=Math.PI/2;footprint.bakeCurrentTransformIntoVertices();footprint.material=this.shadow;
+    this.crowdShadows=new InstanceBatch(footprint);
     const ring=MeshBuilder.CreateTorus('shooter-rings',{diameter:1,thickness:.07,tessellation:12},this.scene);ring.material=this.mats.yellow;this.shooterRings=new InstanceBatch(ring);
     const dropRing=MeshBuilder.CreateTorus('drop-markers',{diameter:1,thickness:.08,tessellation:12},this.scene);dropRing.material=this.mats.red;this.dropRings=new InstanceBatch(dropRing);
     this.ready = Promise.all([this.assets.load(),this.coast.ready,this.squad.ready,this.enemyCrowd.ready,this.combat.ready,this.props.ready]).then(() => {
@@ -269,11 +269,15 @@ export class World {
       let root=this.barricadeMeshes.get(barricade.id);
       if(!root){
         root=new TransformNode('barricade',this.scene);
-        if(!this.props.create('barrier',root)){this.box('barricade-wall',4,2.6,.6,'redDark',0,1.3,0,root);for(let i=0;i<7;i++){const s=this.box('barricade-stripe',.27,1.1,.04,i%2?'yellow':'black',(i-3)*.52,1.3,-.32,root);s.rotation.z=-.42;}}
-        const bags=this.props.create('sandbags',root,.7);if(bags)bags.position.z=-1.1;
+        this.box('barricade-crossbar',4.05,1.05,.65,'gateOrange',0,.8,0,root);
+        this.box('barricade-foot',4.15,.22,.85,'redDark',0,.24,0,root);
+        for(let i=0;i<8;i++){
+          const spike=MeshBuilder.CreateCylinder('barricade-spike',{height:.35,diameterBottom:.23,diameterTop:0,tessellation:4},this.scene);
+          spike.material=this.mats.white;spike.parent=root;spike.position.set((i-3.5)*.49,1.5,0);
+        }
         const texture=new DynamicTexture('barricade-counter',{width:512,height:200},this.scene,false);
         const mat=new StandardMaterial('barricade-label',this.scene);mat.diffuseTexture=texture;mat.emissiveColor=Color3.White();mat.disableLighting=true;
-        const label=MeshBuilder.CreatePlane('barricade-label',{width:3.4,height:1.33,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.parent=root;label.position.set(0,4,-.6);label.material=mat;
+        const label=MeshBuilder.CreatePlane('barricade-label',{width:3.4,height:1.33,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.parent=root;label.position.set(0,2.25,-.6);label.material=mat;
         root.metadata={texture,shown:-1,shake:0};this.barricadeMeshes.set(barricade.id,root);
       }
       const shown=Math.ceil(barricade.hp*BARRICADE_DISPLAY);
@@ -293,16 +297,16 @@ export class World {
     this.ammoBoxes.update(ammo,p=>({x:p.lane*2.35,y:.52,z:p.distance-g.distance+3,sx:1,sy:1,sz:1}));
     this.ammoLabels.update(ammo,p=>({x:p.lane*2.35,y:.56,z:p.distance-g.distance+2.46,sx:1,sy:1,sz:1}));
     const visible=g.pickups.filter(p=>!p.taken&&p.distance-g.distance<80);
-    this.pickupBlocks.update(visible,p=>({x:p.lane*2.35,y:.55,z:p.distance-g.distance+3,sx:1,sy:1,sz:1}));
+    this.pickupBlocks.update(visible,p=>({x:p.lane*2.35,y:.68,z:p.distance-g.distance+3,sx:1,sy:1,sz:1}));
     const byValue=new Map<number,Pickup[]>();for(const p of visible){const list=byValue.get(p.value);if(list)list.push(p);else byValue.set(p.value,[p]);}
     for(const value of byValue.keys())if(!this.pickupFaces.has(value)){
       const texture=new DynamicTexture('pickup-face',{width:256,height:150},this.scene,false),ctx=texture.getContext() as CanvasRenderingContext2D;
       ctx.fillStyle='#1676ed';ctx.fillRect(0,0,256,150);ctx.strokeStyle='#8fc4ff';ctx.lineWidth=8;ctx.strokeRect(4,4,248,142);
       ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 104px Arial';ctx.lineWidth=7;ctx.strokeStyle='#10427f';ctx.fillStyle='#fff';ctx.strokeText('+'+value,128,80);ctx.fillText('+'+value,128,80);texture.update();
       const mat=new StandardMaterial('pickup-face',this.scene);mat.diffuseTexture=texture;mat.emissiveColor=Color3.White();mat.disableLighting=true;
-      const face=MeshBuilder.CreatePlane('pickup-faces',{width:1.7,height:1},this.scene);face.material=mat;this.pickupFaces.set(value,new InstanceBatch(face));
+      const face=MeshBuilder.CreatePlane('pickup-faces',{width:3.7,height:1.22},this.scene);face.material=mat;this.pickupFaces.set(value,new InstanceBatch(face));
     }
-    for(const [value,batch] of this.pickupFaces)batch.update(byValue.get(value)??[],p=>({x:p.lane*2.35,y:.57,z:p.distance-g.distance+3-.17,sx:1,sy:1,sz:1}));
+    for(const [value,batch] of this.pickupFaces)batch.update(byValue.get(value)??[],p=>({x:p.lane*2.35,y:.69,z:p.distance-g.distance+3-.17,sx:1,sy:1,sz:1}));
   }
   flash(x:number,y:number,z:number,enemy=false){this.combat.flash(x,y,z,enemy);}
   impact(x:number,z:number){this.combat.impact(x,z);}
@@ -314,7 +318,7 @@ export class World {
     this.alliedGiant?.dispose();this.alliedGiant=undefined;this.allyTank?.dispose();this.allyTank=undefined;
     for(const root of this.barricadeMeshes.values())this.disposeLabelled(root);this.barricadeMeshes.clear();
     this.ammoBoxes.clear();this.ammoLabels.clear();
-    this.pickupBlocks.clear();for(const batch of this.pickupFaces.values())batch.clear();this.farCrowd.clear();
+    this.pickupBlocks.clear();for(const batch of this.pickupFaces.values())batch.clear();this.farCrowd.clear();this.crowdShadows.clear();
     for(const shard of this.crateShards)shard.mesh.dispose();this.crateShards=[];
     this.biomeId=0;this.sparks=[];for(const batch of this.sparkBatches.values())batch.clear();
     for(const mesh of this.enemyMeshes.values()){for(const part of mesh.getChildMeshes())this.shadows.removeShadowCaster(part,false);mesh.dispose();}this.enemyMeshes.clear();
@@ -325,7 +329,7 @@ export class World {
     const scaling=renderScaling(width,height,window.devicePixelRatio);
     if(this.engine.getHardwareScalingLevel()!==scaling)this.engine.setHardwareScalingLevel(scaling);
     else this.engine.resize();
-    this.camera.fov = width < 700 ? .86 : .78;
+    this.camera.fov = width < 700 ? .34 : .30;
   }
   get inputWidth(){return 2*Math.tan(this.camera.fov/2)*this.camera.position.subtract(new Vector3(0,0,3+this.game.offset)).length()*this.canvas.clientWidth/this.canvas.clientHeight;}
   get inputDepth(){return 2*Math.tan(this.camera.fov/2)*this.camera.position.subtract(new Vector3(0,0,3+this.game.offset)).length()/Math.max(.15,Math.sin(this.camera.rotation.x));}
@@ -347,13 +351,15 @@ export class World {
   update(dt:number,time:number){
     const g=this.game;const ready=g.phase==='ready';const distance=g.distance;
     const cameraX=ready && window.innerWidth>700 ? -7 : 0;
-    const crowdZoom=Math.min(2.5,Math.max(0,(formation(Math.min(VISIBLE_SQUAD,Math.max(g.soldiers,this.squad.count+this.squad.pendingLosses))).depth-2.6)/4.2));
     const cameraBlend=Math.min(1,dt*4);const ambush=!!g.overrun;const animationTime=g.elapsed+(g.overrun?.age??0);
     this.camera.position.x+=(cameraX-this.camera.position.x)*cameraBlend;
-    // Close chase camera: the squad sits low on screen and the approaching crowd fills the rest.
-    this.camera.position.y+=(CAMERA.height+crowdZoom*2+(ambush?2:0)-this.camera.position.y)*cameraBlend;
-    this.camera.position.z+=(CAMERA.back-crowdZoom*6-(ambush?5:0)-this.camera.position.z)*cameraBlend;
-    this.camera.setTarget(new Vector3(this.camera.position.x,0,(ambush?4:CAMERA.target)+crowdZoom));
+    // A long lens compresses depth. Army growth never pulls the camera away from the soldiers.
+    this.camera.position.y+=(CAMERA.height+(ambush?2:0)-this.camera.position.y)*cameraBlend;
+    this.camera.position.z+=(CAMERA.back-(ambush?5:0)-this.camera.position.z)*cameraBlend;
+    // Tilt towards the rear ranks as they grow; retain the same lens and camera distance.
+    const focus=ambush?2:CAMERA.target-Math.min(5,Math.max(0,g.troops.depth-5)*.65);
+    this.cameraFocus+=(focus-this.cameraFocus)*cameraBlend;
+    this.camera.setTarget(new Vector3(this.camera.position.x,0,this.cameraFocus));
     this.syncGates();this.syncObstacles(dt);this.syncPowerups();this.syncBridges();this.syncBarricades(dt);this.syncPickups();
     if(this.biomeId!==g.config.id){this.biomeId=g.config.id;this.coast.configure(g.config);this.scene.fogColor=Color3.FromHexString(g.config.fog);this.scene.clearColor=Color4.FromHexString(g.config.fog+'ff');}
     this.coast.update(distance,time);
@@ -374,7 +380,10 @@ export class World {
     const visibleEnemies=g.enemies.filter(e=>!e.dead&&e.distance-distance<100&&e.distance-distance>(ambush?-25:-4));
     let infantry=visibleEnemies.filter(e=>!e.boss),far:Enemy[]=[];
     if(infantry.length>FULL_ENEMIES){const sorted=infantry.sort((a,b)=>a.distance-b.distance);infantry=sorted.slice(0,FULL_ENEMIES);far=sorted.slice(FULL_ENEMIES);}
-    this.farCrowd.update(far,e=>({x:e.x,y:e.caged||g.phase!=='playing'?0:Math.abs(Math.sin(animationTime*9+e.id))*.1,z:e.distance-distance+3,sx:e.scale,sy:e.scale,sz:e.scale}));
+    this.farCrowd.display(far,animationTime,distance,g.phase==='playing');
+    const footprints=[...visibleEnemies.filter(e=>!e.entry).map(e=>({x:e.x,z:e.distance-distance+3,scale:e.scale})),
+      ...g.troops.units.filter(u=>u.delay<=0&&u.z> -28).map(u=>({x:this.player.position.x+u.x,z:this.player.position.z+u.z,scale:u.scale}))];
+    this.crowdShadows.update(footprints,p=>({x:p.x+.12,y:.035,z:p.z-.12,sx:p.scale*1.35,sy:1,sz:p.scale*.9}));
     for(const body of this.airborne){body.age+=dt;body.x+=body.vx*dt;body.z+=body.vz*dt-(g.phase==='playing'?PLAYER_SPEED*dt:0);body.y=body.vy*body.age-7*body.age*body.age;body.roll+=body.spin*dt;body.heading+=body.yaw*dt;}
     this.airborne=this.airborne.filter(body=>body.y>-5&&body.age<3);
     for(const casualty of this.enemyCrowd.casualties)casualty.z-=(g.phase==='playing'?PLAYER_SPEED*dt:0);

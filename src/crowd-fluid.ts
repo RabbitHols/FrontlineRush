@@ -5,7 +5,8 @@ import {SOLDIER_SCALE} from './progression';
  * Follow targets first, then resolve contacts; fixed-size meshes need fixed-size contacts.
  */
 export type FluidBody={id:number;x:number;z:number;tx:number;tz:number};
-export type FluidOptions={radius:number;stiffness:number;follow:number;halfWidth:number;iterations?:number};
+export type CrowdBlocker={left:number;right:number;back:number;front:number};
+export type FluidOptions={radius:number;stiffness:number;follow:number;halfWidth:number;iterations?:number;maxZ?:number;minZ?:number;blockers?:readonly CrowdBlocker[]};
 
 export function fluidStep(bodies:FluidBody[],dt:number,o:FluidOptions){
   if(!bodies.length||dt<=0)return;
@@ -34,7 +35,21 @@ export function fluidStep(bodies:FluidBody[],dt:number,o:FluidOptions){
         }
       }
     }
-    for(const b of bodies){const x=Math.max(-o.halfWidth,Math.min(o.halfWidth,b.x));overlap=Math.max(overlap,Math.abs(b.x-x));b.x=x;}
+    for(const b of bodies){
+      const oldX=b.x,oldZ=b.z;
+      b.x=Math.max(-o.halfWidth,Math.min(o.halfWidth,b.x));
+      b.z=Math.max(o.minZ??-Infinity,Math.min(o.maxZ??Infinity,b.z));
+      for(const wall of o.blockers??[]){
+        const margin=o.radius/2,left=wall.left-margin,right=wall.right+margin,back=wall.back-margin,front=wall.front+margin;
+        if(b.x<=left||b.x>=right||b.z<=back||b.z>=front)continue;
+        const exits=[left>=-o.halfWidth?b.x-left:Infinity,right<=o.halfWidth?right-b.x:Infinity,
+          back>=(o.minZ??-Infinity)?b.z-back:Infinity,front<=(o.maxZ??Infinity)?front-b.z:Infinity];
+        const side=exits.indexOf(Math.min(...exits));
+        if(!Number.isFinite(exits[side]))continue;
+        if(side===0)b.x=left;else if(side===1)b.x=right;else if(side===2)b.z=back;else b.z=front;
+      }
+      overlap=Math.max(overlap,Math.abs(b.x-oldX),Math.abs(b.z-oldZ));
+    }
     if(overlap<.001)break;
   }
 }
@@ -51,6 +66,28 @@ const MAX_CACHED_BLOBS=64;
 const HEX=Math.sqrt(3)/2;
 /** Stable noise in [-.5,.5) for a lattice cell, so a slot keeps its offset as the crowd shrinks. */
 const cellNoise=(i:number,j:number,salt:number)=>((((i+97)*73856093^(j+31)*19349663^salt*83492791)>>>0)%1000)/1000-.5;
+
+const ranks=new Map<string,BlobSlot[]>();
+/** Waiting enemies hold a broad front; allied contact ranks taper into a tail. */
+export function rankSlots(count:number,spacing:number,halfWidth:number,taper=false):BlobSlot[]{
+  const n=Math.max(1,Math.floor(count)),key=`${n}|${spacing}|${halfWidth}|${taper}`;
+  const cached=ranks.get(key);if(cached)return cached;
+  const columns=Math.max(1,Math.floor(halfWidth*2/spacing)+1);
+  const points:BlobSlot[]=[];
+  let rowZ=0,previousColumns=0;
+  for(let row=0;points.length<n;row++){
+    const remaining=n-points.length;
+    // Allied ranks interleave like a packed crowd; waiting enemy blocks keep straight rows.
+    const rowColumns=taper&&columns>1?columns-row%2:columns;
+    const across=Math.min(remaining,rowColumns,taper&&remaining<=columns*2?Math.ceil(Math.sqrt(remaining)):columns);
+    if(row)rowZ+=spacing*(taper&&Math.abs(previousColumns-across)%2===1?HEX:1);
+    for(let i=0;i<across;i++)points.push({x:Math.max(-halfWidth,Math.min(halfWidth,(i-(across-1)/2)*spacing+cellNoise(i,row,4)*.025)),z:(taper?rowZ:row*spacing)+cellNoise(i,row,8)*.025,row});
+    previousColumns=across;
+  }
+  const front=Math.min(...points.map(p=>p.z));for(const p of points)p.z-=front;
+  if(ranks.size>=MAX_CACHED_BLOBS)ranks.delete(ranks.keys().next().value!);
+  ranks.set(key,points);return points;
+}
 
 /**
  * A crowd shaped like a drop of liquid: a capsule with a rounded front and back, at most
