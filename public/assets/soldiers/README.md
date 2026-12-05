@@ -1,10 +1,13 @@
-# Frontline Rush soldier models
+# Frontline Rush — Toon Shooter soldiers
 
-Original articulated soldier bodies with Kenney Blaster Kit 2.1 weapons (CC0).
-See Kenney-LICENSE.txt. Source: https://kenney.nl/assets/blaster-kit
+Adapted from [Quaternius Toon Shooter Game Kit](https://quaternius.com/packs/toonshootergamekit.html), CC0. See Quaternius-LICENSE.txt. Blue/red uniforms replace the original palette; each soldier includes its original skinned body, head, shoulder pads and attached weapon.
 
-Blue soldiers have base (blaster-a), piercing (blaster-e), heavy (blaster-g), rapid (blaster-b), shotgun (blaster-j), sniper (blaster-r), and grenade launcher (blaster-l) variants. Red soldiers use blaster-a. Each has a reduced-detail crowd variant. Exact sizes and triangle counts are recorded in manifest.json.
+Loadouts: base AK, piercing Sniper_2, heavy ShortCannon, rapid SMG, shotgun Shotgun, sniper Sniper, grenade GrenadeLauncher. Red soldiers use AK. All eight GLBs retain 17 native animation clips and the same 43-bone skeleton. Run_Gun is named Run, Run is Sprint, Idle_Shoot is Fire and Run_Shoot is RunFire.
 
-Palette textures are baked into linear vertex colours, so the generated GLBs require no external textures. Models face +Z, use Y up, and include Idle, Run and Fire clips. The crowd renderer shares geometry and animates instances with the game clock.
+Crowds share one mesh per loadout and a GPU bone-matrix atlas (`toon-animations.bin` / `.json`), sampled from Idle, Run, Fire, RunFire, Death and HitReact at 60 fps. Individual giants and the model preview sample the original GLB clips. Both paths use the game clock. Each loadout has one crowd mesh shared by its troops; there is currently no reduced-polygon LOD. Exact sizes and triangle counts are in manifest.json.
 
-Rebuild with Python 3: `python3 scripts/generate-soldiers.py`. No Python packages are needed. Source assets and their original license are retained in resources/kenney-blaster-kit; scripts/blaster-geometry.py imports their geometry and palette.
+Rebuild offline with Python 3 and NumPy: `python3 scripts/prepare-toon-soldiers.py`. Validate the atlas against Babylon's native skeletal animation with `node scripts/toon-assets-check.mjs`.
+
+Original source files, download URLs, pinned mirror commit and hashes are in `resources/quaternius-toon-shooter`. The official Drive download was quota-limited, so the source assets were retrieved from the documented public mirror. The mirror license note records the CC0 license on the author's official page.
+
+The previous soldiers are archived in `resources/quaternius-toon-shooter/previous-soldiers` for comparison/restoration. The legacy `scripts/generate-soldiers.py` and Kenney license apply to that older version, not the current Toon Shooter soldiers.

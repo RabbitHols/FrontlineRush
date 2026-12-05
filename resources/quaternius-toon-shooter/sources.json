@@ -1,0 +1,92 @@
+{
+  "author": "Quaternius",
+  "pack": "Toon Shooter Game Kit (December 2022)",
+  "license": "CC0-1.0",
+  "canonical": "https://quaternius.com/packs/toonshootergamekit.html",
+  "officialDownload": "https://drive.google.com/drive/folders/1-BDs_EIyd6uiF2XuoyiZEcqnMQIJrE0C",
+  "retrieved": "2026-12-05",
+  "mirrorReason": "Official Google Drive file downloads returned Quota exceeded.",
+  "mirrorCommit": "8fa50c491549a981ad3a2037fdb9843ec2d8bd6c",
+  "files": [
+    {
+      "file": "Character_Soldier.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Characters/glTF/Character_Soldier.gltf",
+      "gitBlobSha": "9d7491e1b7a4db4cd897cb4a60a11e61cdce30b6"
+    },
+    {
+      "file": "AK.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/AK.gltf",
+      "gitBlobSha": "72f2eb5596c7a5ed9a116676d6d3e66ce58633c6"
+    },
+    {
+      "file": "GrenadeLauncher.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/GrenadeLauncher.gltf",
+      "gitBlobSha": "dec51b0fd4c1d07231df0b82565a3439e2c8f780"
+    },
+    {
+      "file": "SMG.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/SMG.gltf",
+      "gitBlobSha": "58007d3a696aa1efe3e7bd6f0ef3858418ad59d2"
+    },
+    {
+      "file": "ShortCannon.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/ShortCannon.gltf",
+      "gitBlobSha": "fc9d703e37f2162efcac593799c197891c92ffbd"
+    },
+    {
+      "file": "Shotgun.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/Shotgun.gltf",
+      "gitBlobSha": "72f8334cbf40fbd2147bf4dc739c6367112488d6"
+    },
+    {
+      "file": "Sniper.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/Sniper.gltf",
+      "gitBlobSha": "4ce690725b0ed72ab0b13019a1de381f2a33d4c6"
+    },
+    {
+      "file": "Sniper_2.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Guns/glTF/Sniper_2.gltf",
+      "gitBlobSha": "fad62aa08c74c7193b24a69373d9a217c5ada72d"
+    },
+    {
+      "file": "LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/LICENSE.txt",
+      "gitBlobSha": "5183c771b1fe38c4f7a29a08d360c068bd49c91f"
+    },
+    {
+      "file": "environment/Container_Small.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Container_Small.gltf",
+      "sha256": "06f63543dc0f22006042ca304b681b18ad741c0f20bf6d442f38059216d9ab27"
+    },
+    {
+      "file": "environment/Container_Long.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Container_Long.gltf",
+      "sha256": "e3d6c74d60b7c28fb428cbe4d3a8a869f74698d3d40da2ef45970c0d85693182"
+    },
+    {
+      "file": "environment/Barrier_Large.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Barrier_Large.gltf",
+      "sha256": "737157e7051c967f93f19795f4df1a8fe44e1a82c8733aa4fecf20cfde6902c2"
+    },
+    {
+      "file": "environment/Barrier_Fixed.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Barrier_Fixed.gltf",
+      "sha256": "be7083a033b4ca831f28b36db5b3a5a17c5f46395aa68040c722afa77ea3e85e"
+    },
+    {
+      "file": "environment/SackTrench.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/SackTrench.gltf",
+      "sha256": "c7cc248197df4938775c30a6c39e22d1e8a06f7ae2e6f4a4e8ea373d2701d488"
+    },
+    {
+      "file": "environment/Tank.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Tank.gltf",
+      "sha256": "2e4e9b3412c73910c2de15b3ad08d6e271a775e8cec6de2acd005ace2acac85a"
+    },
+    {
+      "file": "environment/Crate.gltf",
+      "url": "https://raw.githubusercontent.com/MarcoPaoletta/xogot---toon-shooter/8fa50c491549a981ad3a2037fdb9843ec2d8bd6c/assets/Toon%20Shooter%20Game%20Kit%20-%20Dec%202022/Environment/glTF/Crate.gltf",
+      "sha256": "33c070385f5f722ad0213476a66ab999afd45e2507574258920abb86bb4aa99e"
+    }
+  ]
+}

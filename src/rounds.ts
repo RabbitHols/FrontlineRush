@@ -1,4 +1,5 @@
 import type {WeaponMode} from './weapons';
+import {ARMY_CAP} from './progression';
 /** Round strength is independent of purchases made during the run. */
 export function roundSpec(round:number){
  const n=Math.max(1,round);
@@ -8,7 +9,7 @@ export type RoundOffer={id:'recruits'|'power'|'weapon'|'guard';price:number;amou
 const arsenal:WeaponMode[]=['piercing','heavy','grenade','rapid','shotgun','sniper'];
 export function roundOffers(round:number,army:number,current?:WeaponMode):RoundOffer[]{
  let weapon=arsenal[(round-1)%arsenal.length];if(weapon===current)weapon=arsenal[round%arsenal.length];
- return [army>=45?{id:'guard',price:20+round*3,amount:3}:{id:'recruits',price:20+round*3,amount:Math.min(6,50-army)},
+ return [army>=ARMY_CAP-5?{id:'guard',price:20+round*3,amount:3}:{id:'recruits',price:20+round*3,amount:Math.min(6+3*(round-1),ARMY_CAP-army)},
   {id:'power',price:24+round*4,amount:15},{id:'weapon',price:32+round*4,amount:1,weapon}];
 }
 /** Only spawn timing reacts to intensity. Existing units never change health. */

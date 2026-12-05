@@ -20,7 +20,7 @@ await page.screenshot({path:'/private/tmp/frontline-game.png'});
 await page.evaluate(()=>{const g=window.__frontline.game;g.runCoins=120;g.finish();});
 await page.locator('#result').waitFor({state:'visible'});await page.waitForTimeout(250);
 assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('frontline-rush-v1')).coins>=90));
-await page.locator('#continue').click();await page.locator('#upgrade-army').click();await page.waitForTimeout(250);
+await page.locator('#continue').click();await page.locator('#open-armory').click();await page.locator('#upgrade-army').click();await page.waitForTimeout(250);
 assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('frontline-rush-v1')).army),1);
 await page.reload({waitUntil:'networkidle'});await page.locator('#play').filter({hasText:'INIZIA'}).waitFor();assert.match(await page.locator('#army-tier').innerText(),/15/);
 await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/private/tmp/frontline-mobile-home.png'});

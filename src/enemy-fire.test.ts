@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,freshSave} from './game';
+import {Game,freshSave,HEARTS} from './game';
 import {LANE_X} from './progression';
 function isolated(){
  const g=new Game(freshSave(),42);g.start();g.enemies=[];g.enemyBullets=[];g.formations.clear();g.gates=[];g.powerups=[];g.shotTimer=999;
@@ -38,8 +38,8 @@ test('an enemy missed during a lane transition cannot silently disappear',()=>{
  const g=isolated(),template=new Game(freshSave(),42).enemies[0];
  g.enemies=[{...template,id:900,x:8,lane:g.lane,distance:.2,shooter:false}];
  g.update(.01);assert.equal(g.enemies.length,1);assert.equal(g.soldiers,12);
- for(let i=0;i<10&&g.phase==='playing';i++)g.update(.05);
- assert.equal(g.phase,'overrun');assert.equal(g.defense,0);assert.equal(g.soldiers,12);
+ for(let i=0;i<10&&g.defense===HEARTS;i++)g.update(.05);
+ assert.equal(g.phase,'playing');assert.equal(g.defense,HEARTS-1);assert.ok(g.enemies.every(e=>e.escaped));assert.ok(g.events.some(e=>e.type==='heart'));
 });
 test('enemy firing accelerates by 25 percent of the base rate per active minute and resets each run',()=>{
  const g=isolated(),template=new Game(freshSave(),42).enemies[0];

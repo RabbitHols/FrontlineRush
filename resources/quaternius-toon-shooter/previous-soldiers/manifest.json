@@ -1,0 +1,182 @@
+{
+  "models": [
+    {
+      "file": "soldier-blue.glb",
+      "bytes": 267772,
+      "triangles": 6786,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-piercing.glb",
+      "bytes": 292424,
+      "triangles": 7118,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-heavy.glb",
+      "bytes": 278120,
+      "triangles": 6934,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-rapid.glb",
+      "bytes": 259652,
+      "triangles": 6684,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-shotgun.glb",
+      "bytes": 272496,
+      "triangles": 6864,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-sniper.glb",
+      "bytes": 271072,
+      "triangles": 6840,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-grenade.glb",
+      "bytes": 265984,
+      "triangles": 6766,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-red.glb",
+      "bytes": 267772,
+      "triangles": 6786,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-crowd.glb",
+      "bytes": 138832,
+      "triangles": 2842,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-piercing-crowd.glb",
+      "bytes": 163484,
+      "triangles": 3174,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-heavy-crowd.glb",
+      "bytes": 149180,
+      "triangles": 2990,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-rapid-crowd.glb",
+      "bytes": 130712,
+      "triangles": 2740,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-shotgun-crowd.glb",
+      "bytes": 143552,
+      "triangles": 2920,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-sniper-crowd.glb",
+      "bytes": 142132,
+      "triangles": 2896,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-blue-grenade-crowd.glb",
+      "bytes": 137044,
+      "triangles": 2822,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    },
+    {
+      "file": "soldier-red-crowd.glb",
+      "bytes": 138832,
+      "triangles": 2842,
+      "parts": 7,
+      "animations": [
+        "Idle",
+        "Run",
+        "Fire"
+      ]
+    }
+  ],
+  "source": "scripts/generate-soldiers.py",
+  "provenance": "Original soldier bodies; Kenney Blaster Kit 2.1 weapons (CC0), palette baked to vertex colours."
+}

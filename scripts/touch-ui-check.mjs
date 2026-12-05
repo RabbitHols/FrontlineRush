@@ -37,7 +37,9 @@ try{
  await page.evaluate(()=>{const g=window.__frontline.game;g.save.completedRuns=6;g.save.tutorialComplete=true;g.save.coins=1000;});
  // Refresh the menu through its normal settings sound toggle.
  await page.locator('#settings').tap();await page.locator('#sound').tap();await page.locator('#sound').tap();await page.locator('#settings-close').tap();
- await page.locator('#weapon-grenade').scrollIntoViewIfNeeded();await page.screenshot({path:'artifacts/touch-armory.png'});
+ await page.locator('#open-armory').tap();await page.locator('#weapon-grenade').scrollIntoViewIfNeeded();await page.screenshot({path:'artifacts/touch-armory.png'});
+ {const view=page.viewportSize();for(const id of ['armory-close','armory-play']){const r=await page.locator('#'+id).boundingBox();assert.ok(r.x>=0&&r.y>=0&&r.x+r.width<=view.width&&r.y+r.height<=view.height,id);}}
+ await page.locator('#armory-close').tap();
  for(const [width,height] of [[320,568],[390,844],[844,390]]){
   await page.setViewportSize({width,height});await page.locator('#settings').tap();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

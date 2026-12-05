@@ -1,6 +1,5 @@
 {
   "Lingua": "언어",
-  "TRUPPE / 50": "병사 / 50",
   "ELIMINATI": "처치 수",
   "CORSA ENDLESS": "무한 도전",
   "ENDLESS": "무한",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "강화탄",
   "DANNO ×2": "피해량 ×2",
   "SERVONO {n} SOLDATI": "병사 {n}명 필요",
-  "FINO A 50 SOLDATI": "최대 병사 50명",
   "{n} s": "{n}초",
   "SOLDATI INSUFFICIENTI": "병사가 부족합니다",
   "Scegli il potenziamento": "강화를 선택하세요",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "사용 중 · {n}초",
   "TOCCA O PREMI SPAZIO": "터치 또는 스페이스",
   "ELIMINA NEMICI · {n}%": "적 처치로 충전 · {n}%",
-  "DIFESA · {n}/1": "방어 · {n}/1",
+  "CUORI · {n}/3": "하트 · {n}/3",
   "DIFESA COLPITA · {n}/1": "방어 피해 · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "접근 중: {enemy} · {lane}",
   "ORDA": "무리",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "총알 {n}발 방어",
   "+{n}% danno base": "기본 피해 +{n}%",
   "Supera le ondate.": "웨이브에서 살아남으세요.",
-  "Scegli il prossimo potenziamento.": "다음 강화를 선택하세요."
+  "Scegli il prossimo potenziamento.": "다음 강화를 선택하세요.",
+  "CARRO ARMATO": "탱크",
+  "MUNIZIONI": "탄약",
+  "POCHE MUNIZIONI": "탄약 부족",
+  "ARMA SCARICA": "탄약 소진",
+  "Munizioni della squadra": "분대 탄약",
+  "Munizioni: {n} su {max}": "탄약: {n}/{max}",
+  "+{n} MUNIZIONI": "탄약 +{n}",
+  "Arma scarica! Raccogli le casse di munizioni.": "탄약이 없습니다! 탄약 상자를 획득하세요."
 }

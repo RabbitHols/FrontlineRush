@@ -1,6 +1,5 @@
 {
   "Lingua": "Idioma",
-  "TRUPPE / 50": "TROPAS / 50",
   "ELIMINATI": "ELIMINAÇÕES",
   "CORSA ENDLESS": "CORRIDA SEM FIM",
   "ENDLESS": "SEM FIM",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "TIROS PESADOS",
   "DANNO ×2": "DANO ×2",
   "SERVONO {n} SOLDATI": "PRECISA DE {n} SOLDADOS",
-  "FINO A 50 SOLDATI": "ATÉ 50 SOLDADOS",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "SOLDADOS INSUFICIENTES",
   "Scegli il potenziamento": "Escolha sua melhoria",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "ATIVA · {n} s",
   "TOCCA O PREMI SPAZIO": "TOQUE OU APERTE ESPAÇO",
   "ELIMINA NEMICI · {n}%": "ELIMINE INIMIGOS · {n}%",
-  "DIFESA · {n}/1": "DEFESA · {n}/1",
+  "CUORI · {n}/3": "CORAÇÕES · {n}/3",
   "DIFESA COLPITA · {n}/1": "DEFESA ATINGIDA · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "CHEGANDO: {enemy} · {lane}",
   "ORDA": "HORDA",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Bloqueia {n} projéteis",
   "+{n}% danno base": "+{n}% de dano base",
   "Supera le ondate.": "Sobreviva às ondas.",
-  "Scegli il prossimo potenziamento.": "Escolha sua próxima melhoria."
+  "Scegli il prossimo potenziamento.": "Escolha sua próxima melhoria.",
+  "CARRO ARMATO": "TANQUE",
+  "MUNIZIONI": "MUNIÇÃO",
+  "POCHE MUNIZIONI": "POUCA MUNIÇÃO",
+  "ARMA SCARICA": "SEM MUNIÇÃO",
+  "Munizioni della squadra": "Munição do esquadrão",
+  "Munizioni: {n} su {max}": "Munição: {n} de {max}",
+  "+{n} MUNIZIONI": "+{n} MUNIÇÃO",
+  "Arma scarica! Raccogli le casse di munizioni.": "Sem munição! Pegue caixas de munição."
 }

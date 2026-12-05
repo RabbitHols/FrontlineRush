@@ -1,3 +1,4 @@
+import {AMMO_CAPACITY,AMMO_LOW} from './ammo';
 import {UNLOCK_ORDER,weaponUnlocked,trialAvailable,nextWeapon,nextPurchase,TRIAL_SECONDS} from './career';
 import {languageMenu} from './language-menu';
 import {WEAPONS,RUN_WEAPON_COST,WEAPON_MODES,type WeaponMode} from './weapons';
@@ -6,7 +7,7 @@ import './style.css';
 import { Game, freshSave, upgradeCost } from './game';
 import { World } from './world';
 import { platform } from './platform';
-import { ARMY_CAP, MANEUVER_BACK, MANEUVER_FORWARD, MANEUVER_SPEED, startingArmy } from './progression';
+import { START_CAP, MANEUVER_BACK, MANEUVER_FORWARD, MANEUVER_SPEED, startingArmy } from './progression';
 import { CombatAudio } from './combat-audio';
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 setLocale(resolveLocale(navigator.languages?.length?navigator.languages:[navigator.language]));
@@ -43,7 +44,9 @@ function playCasino(kind:'bonus'|'multiplier'|'victory'|'click') {
   else if(kind==='click')combatAudio.click();
   else combatAudio.reward(kind==='multiplier');
 }
-function toast(text: string, hurt = false, reward = false) { el('toast').textContent = text; el('toast').style.color = hurt ? '#ff967b' : reward ? '#ffdc7f' : '#9aefbd'; el('toast').classList.toggle('casino-reward',reward); el('toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el('toast').classList.remove('visible'), 950); }
+function toast(text: string, hurt = false, reward = false, duration = 950) { el('toast').textContent = text; el('toast').style.color = hurt ? '#ff967b' : reward ? '#ffdc7f' : '#9aefbd'; el('toast').classList.toggle('casino-reward',reward); el('toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => el('toast').classList.remove('visible'), duration); }
+function restartAnimation(node:HTMLElement,name:string){node.classList.remove(name);void node.offsetWidth;node.classList.add(name);}
+function flash(kind:'heart-hit'|'rescue'){const node=el('hit-flash');node.classList.remove('heart-hit','rescue');void node.offsetWidth;node.classList.add(kind);}
 function careerGoal(){
   const free=UNLOCK_ORDER.find(mode=>trialAvailable(game.save,mode));
   if(free)return t('Prova {weapon} gratis per {n} s',{weapon:t(WEAPONS[free].label),n:TRIAL_SECONDS});
@@ -67,11 +70,17 @@ function updateMenu() {
     button.querySelector('small')!.textContent=mode==='base'?t('Gratis'):t(WEAPONS[mode].detail);
     button.querySelector('strong')!.textContent=mode==='base'?'✦ 0':!unlocked?t('SBLOCCO · {n} CORSE',{n:UNLOCK_ORDER.indexOf(mode)+1}):free?t('PROVA GRATIS · {n} s',{n:TRIAL_SECONDS}):`✦ ${RUN_WEAPON_COST[mode]}`;
   }
+  const chosen=selectedWeapon,canUpgrade=(['army','power'] as const).some(kind=>!(kind==='army'&&startingArmy(s.army)>=START_CAP)&&s.coins>=upgradeCost(s[kind]));
+  el('armory-summary').textContent=`${chosen?t(WEAPONS[chosen].label):t('Blaster base')} · ${t('Danno livello {n}',{n:s.power+1})}`;
+  el<HTMLImageElement>('armory-weapon-art').src=`${import.meta.env.BASE_URL}assets/weapons/blaster-${chosen?WEAPONS[chosen].model:'a'}.png`;
+  el('armory-badge').hidden=loading||!(canUpgrade||WEAPON_MODES.some(mode=>trialAvailable(s,mode)));
+  el('armory-coins').textContent=String(s.coins);el<HTMLButtonElement>('open-armory').disabled=loading;
   el('armory-note').textContent=t('Vale per una corsa. Paghi quando inizi.')+' '+t('Sblocchi: {n}/6 · corse ≥30 s',{n:Math.min(6,s.completedRuns)});
   if(!loading)el('play-label').textContent=selectedWeapon?(selectedTrial?t('PROVA GRATIS · {n} s',{n:TRIAL_SECONDS}):t('ACQUISTA E INIZIA · {n}',{n:RUN_WEAPON_COST[selectedWeapon]})):t(first?'GIOCA':'INIZIA LA CORSA');
+  el('armory-play-label').textContent=el('play-label').textContent??'';el<HTMLButtonElement>('armory-play').disabled=el<HTMLButtonElement>('play').disabled;
   el('coins').textContent = String(s.coins); el('level-label').textContent = t('ONDATE');
   el('army-tier').textContent = t('{n} truppe iniziali',{n:startingArmy(s.army)}); el('power-tier').textContent = t('Danno livello {n}',{n:s.power+1});
-  for (const kind of ['army', 'power'] as const) {const capped=kind==='army'&&startingArmy(s.army)>=ARMY_CAP;el(kind + '-cost').textContent=capped?t('MAX'):String(upgradeCost(s[kind]));el<HTMLButtonElement>('upgrade-' + kind).disabled=loading||capped||s.coins<upgradeCost(s[kind]);}
+  for (const kind of ['army', 'power'] as const) {const capped=kind==='army'&&startingArmy(s.army)>=START_CAP;el(kind + '-cost').textContent=capped?t('MAX'):String(upgradeCost(s[kind]));el<HTMLButtonElement>('upgrade-' + kind).disabled=loading||capped||s.coins<upgradeCost(s[kind]);}
   el('best-time').textContent=clockTime(s.bestTime);el('best-wave').textContent=String(s.bestWave);el('best-kills').textContent=String(s.best);
   el('stage-detail').textContent=t('Combatti. Potenzia. Riparti.');
   el('sound-icon').textContent = s.sound ? '♪' : '♫̸'; el('sound-label').textContent=t(s.sound?'Disattiva audio':'Attiva audio'); el('sound').setAttribute('aria-label', s.sound ? t('Disattiva audio') : t('Attiva audio')); el('sound').setAttribute('aria-pressed', String(s.sound));
@@ -85,10 +94,23 @@ async function load() {
   try { const [loadedSave] = await Promise.all([platform.load(), world.ready, combatAudio.ready]); game.save = loadedSave; if(loadedSave.locale)setLocale(loadedSave.locale);translateStatic();languagePicker.sync();game.reset(); world.rebuild(); loading = false; failedLoad = false; el<HTMLButtonElement>('play').disabled = false; el('play-label').textContent = t('INIZIA LA CORSA'); updateMenu(); el('save-status').textContent = platform.cloud ? t('Progressi collegati al tuo account YouTube') : t('Progressi salvati su questo dispositivo'); platform.ready(); }
   catch { failedLoad = true; el<HTMLButtonElement>('play').disabled = false; el('play-label').textContent = t('RIPROVA CARICAMENTO'); el('save-status').textContent = t('Impossibile caricare il gioco o i progressi. Riprova.'); }
 }
+let armoryFocus:HTMLElement|null=null;
+function armoryOpen(){return !el('armory-sheet').hidden;}
+function openArmory(){
+  if(loading||systemPaused||game.phase!=='ready')return;
+  armoryFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  updateMenu();el('armory-sheet').hidden=false;el('home').inert=true;document.querySelector<HTMLElement>('.topbar')!.inert=true;
+  el('armory-close').focus({preventScroll:true});
+}
+function closeArmory(restoreFocus=true){
+  if(!armoryOpen())return;
+  el('armory-sheet').hidden=true;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;
+  if(restoreFocus)armoryFocus?.focus({preventScroll:true});
+}
 function start() {
   if (failedLoad) { void load(); return; }
   if (loading || systemPaused) return;
-  languagePicker.close(false);
+  languagePicker.close(false);closeArmory(false);
   if(!game.start(selectedWeapon,{guided:!game.save.tutorialComplete,trial:selectedTrial,rounds:true})){toast(t('Monete insufficienti'),true);return;}
   selectedWeapon=undefined;selectedTrial=false;updateMenu();void save();
   void unlockAudio().then(()=>{if(game.phase==='playing')playCasino('click');}); el('home').hidden = true; el('footer').hidden = true; el('hud').hidden = false;el('pause').hidden = false; el('lane-controls').hidden=false; document.body.classList.add('playing'); canvas.focus();
@@ -154,7 +176,7 @@ function home() {
   if(game.phase==='playing'||game.phase==='paused'||game.phase==='shopping'||game.phase==='overrun'){game.finish();void save();}
   el('round-shop').inert=false;el('home').inert=false;document.querySelector<HTMLElement>('.topbar')!.inert=false;languagePicker.close(false);
   canvas.inert=false;resultsPending=false;combatAudio.stop();keys.clear();pointer=null;game.reset();world.rebuild();
-  el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;el('round-shop').hidden=true;
+  closeArmory(false);el('home').hidden=false;el('footer').hidden=false;el('hud').hidden=true;el('pause').hidden=true;el('lane-controls').hidden=true;el('pause-screen').hidden=true;el('result').hidden=true;el('round-shop').hidden=true;
   document.body.classList.remove('playing');updateMenu();
 }
 function results() {
@@ -186,11 +208,21 @@ el('pause-screen').addEventListener('keydown',event=>{
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
 });
 el('retry').addEventListener('click',()=>{home();start();});
+el('open-armory').addEventListener('click',openArmory);el('armory-close').addEventListener('click',()=>closeArmory());
+el('armory-play').addEventListener('click',start);
+el('armory-sheet').addEventListener('click',event=>{if(event.target===el('armory-sheet'))closeArmory();});
+el('armory-sheet').addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const buttons=Array.from(el('armory-sheet').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')).filter(b=>b.getClientRects().length>0);
+  const first=buttons[0],last=buttons.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+});
 el('play').addEventListener('click', start); el('pause').addEventListener('click', pause); el('resume').addEventListener('click', resume); el('quit').addEventListener('click', home); el('continue').addEventListener('click', home);
 document.querySelector('.brand')?.addEventListener('click', event => { event.preventDefault(); if(game.phase==='playing')pause(); else if(!loading)home(); });
 el('sound').addEventListener('click', () => { if(loading || systemPaused)return; game.save.sound = !game.save.sound; void unlockAudio().then(()=>playCasino('click')); syncAudio(); updateMenu(); void save(); });
 for(const kind of ['army', 'power'] as const) el('upgrade-' + kind).addEventListener('click', () => {
-  const cost = upgradeCost(game.save[kind]),beforeArmy=startingArmy(game.save.army); if((kind==='army'&&beforeArmy>=ARMY_CAP)||loading || systemPaused || game.phase !== 'ready' || game.save.coins < cost)return;
+  const cost = upgradeCost(game.save[kind]),beforeArmy=startingArmy(game.save.army); if((kind==='army'&&beforeArmy>=START_CAP)||loading || systemPaused || game.phase !== 'ready' || game.save.coins < cost)return;
   game.save.coins -= cost; game.save[kind]++; game.reset(); world.rebuild(); updateMenu(); void save(); void unlockAudio().then(()=>{if(game.phase==='ready')playCasino('multiplier');}); toast(kind === 'army' ? t('✦ +{n} TRUPPE INIZIALI',{n:startingArmy(game.save.army)-beforeArmy}) : t('✦ POTENZA AUMENTATA'),false,true);
 });
 for(const mode of ['base',...WEAPON_MODES] as const)el('weapon-'+mode).addEventListener('click',()=>{
@@ -202,7 +234,7 @@ for(const [id,lane] of [['lane-left',-1],['lane-right',1]] as const)el(id).addEv
 canvas.addEventListener('pointerdown', event => { if(systemPaused || game.phase !== 'playing' || pointer!==null)return; pointer = event.pointerId; lastPointerX = event.clientX; lastPointerY = event.clientY; canvas.setPointerCapture(event.pointerId);game.selectLane(event.clientX<canvas.clientWidth/2?-1:1); });
 canvas.addEventListener('pointermove', event => { if(systemPaused || pointer !== event.pointerId || game.phase !== 'playing')return; const dx=event.clientX-lastPointerX;if(Math.abs(dx)>12){game.selectLane(dx<0?-1:1);lastPointerX=event.clientX;} game.targetOffset = Math.max(-MANEUVER_BACK, Math.min(MANEUVER_FORWARD, game.targetOffset - (event.clientY - lastPointerY) * world.inputDepth / canvas.clientHeight)); lastPointerY = event.clientY; });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{pointer=null;});
-window.addEventListener('keydown', event => { if(systemPaused||languagePicker.open)return; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','A','d','D','w','W','s','S'].includes(event.key) && game.phase==='playing'){event.preventDefault();keys.add(event.key.toLowerCase());} if(event.key==='Escape'){if(game.phase==='playing'||game.phase==='overrun')pause();else resume();} });
+window.addEventListener('keydown', event => { if(systemPaused||languagePicker.open)return; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','A','d','D','w','W','s','S'].includes(event.key) && game.phase==='playing'){event.preventDefault();keys.add(event.key.toLowerCase());} if(event.key==='Escape'){if(armoryOpen()&&el('pause-screen').hidden)closeArmory();else if(game.phase==='playing'||game.phase==='overrun')pause();else resume();} });
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 // YouTube owns lifecycle events in Playables; browser visibility is only a local fallback.
 if (!platform.cloud) {
@@ -243,36 +275,48 @@ try {
       if(vertical)game.targetOffset=Math.max(-MANEUVER_BACK,Math.min(MANEUVER_FORWARD,game.targetOffset+vertical*MANEUVER_SPEED*dt));
       game.update(dt);
       el('lane-left').classList.toggle('selected',game.targetX<0);el('lane-right').classList.toggle('selected',game.targetX>0);
+      el('ammo-count').textContent=String(game.ammo);el('ammo-fill').style.width=`${game.ammo/AMMO_CAPACITY*100}%`;
+      el('ammo-stat').classList.toggle('low',game.ammo<=AMMO_LOW);el('ammo-stat').classList.toggle('empty',game.ammo===0);
+      el('ammo-label').textContent=t(game.ammo===0?'ARMA SCARICA':game.ammo<=AMMO_LOW?'POCHE MUNIZIONI':'MUNIZIONI');
+      el('ammo-stat').setAttribute('aria-label',t('Munizioni: {n} su {max}',{n:game.ammo,max:AMMO_CAPACITY}));
       el('army').textContent=String(game.soldiers);el('kills').textContent=String(game.kills);el('progress-label').textContent=clockTime(game.elapsed);el('round-label').textContent=t('ONDATA {n}',{n:game.round});
-      el('army-stat').setAttribute('aria-label',`${t('TRUPPE / 50')}: ${game.soldiers}`);
+      el('army-stat').setAttribute('aria-label',`${t('TRUPPE')}: ${game.soldiers}`);
       el('kills-stat').setAttribute('aria-label',`${t('ELIMINATI')}: ${game.kills}`);
-      el('defense-status').setAttribute('aria-label',t('DIFESA · {n}/1',{n:game.defense}));
-      el('defense-status').classList.toggle('critical',game.defense===0);
+      el('defense-status').setAttribute('aria-label',t('CUORI · {n}/3',{n:game.defense}));
+      el('defense-status').classList.toggle('critical',game.defense<=1);
       el('defense-status').querySelectorAll('svg').forEach((icon,i)=>icon.classList.toggle('empty',i>=game.defense));
     }
-    if(game.phase==='overrun'){game.update(dt);el('army').textContent=String(game.soldiers);el('army-stat').setAttribute('aria-label',`${t('TRUPPE / 50')}: ${game.soldiers}`);}
+    if(game.phase==='overrun'){game.update(dt);el('army').textContent=String(game.soldiers);el('army-stat').setAttribute('aria-label',`${t('TRUPPE')}: ${game.soldiers}`);}
     let frameLoss=0;
     for(const event of game.events){
       const z=event.distance-game.distance+3;
       if(event.type==='wave'||event.type==='pressure'){if(audioAllowed()&&(event.type==='pressure'||event.text==='GIGANTE IN ARRIVO'))combatAudio.warning();}
-      else if(event.type==='enemy-shot'){world.burst(event.x,z,'red',2);if(audioAllowed()&&(platform.cloud||!document.hidden))combatAudio.enemyShoot();}
+      else if(event.type==='enemy-shot'){world.flash(event.x,.85,z,true);if(audioAllowed()&&(platform.cloud||!document.hidden))combatAudio.enemyShoot();}
       else if(event.type==='muzzle'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);}
       else if(event.type==='shot'){for(const muzzle of event.muzzles??[])world.flash(muzzle.x,muzzle.y,muzzle.distance-game.distance+3);if(audioAllowed() && (platform.cloud || !document.hidden))combatAudio.shoot();}
       else if(event.type==='gate'){
         if(!event.rejected){world.burst(event.x,z,(event.gain??0)<0?'red':'blue',16);playCasino(event.multiplier?'multiplier':'bonus');}}
-      else if(event.type==='hit'){world.burst(event.x,z,'cyan',3);if(audioAllowed())combatAudio.impact();}
+      else if(event.type==='hit'){world.impact(event.x,z);if(audioAllowed())combatAudio.impact();}
       else if(event.type==='obstacle'){world.burst(event.x,z,'red',18);}
       else if(event.type==='tutorial'){void save();}
       else if(event.type==='ability'){world.burst(event.x,z,'yellow',20);playCasino('bonus');}
-      else if(event.type==='breach'){keys.clear();pointer=null;el('lane-controls').hidden=true;world.burst(event.x,z,'red',6);if(audioAllowed())combatAudio.warning();}
+      else if(event.type==='heart'){flash('heart-hit');restartAnimation(el('defense-status'),'hit');navigator.vibrate?.([90,40,90]);world.burst(event.x,z,'red',10);if(audioAllowed())combatAudio.warning();}
+      else if(event.type==='rescue'){flash('rescue');world.burst(event.x,z,'blue',28);navigator.vibrate?.(60);playCasino('multiplier');}
+      else if(event.type==='breach'){navigator.vibrate?.(250);keys.clear();pointer=null;el('lane-controls').hidden=true;world.burst(event.x,z,'red',6);if(audioAllowed())combatAudio.warning();}
       else if(event.type==='airdrop'){if(audioAllowed())combatAudio.warning();}
       else if(event.type==='crate-break'){world.breakCrate(event.x,z);}
+      else if(event.type==='ammo'){world.burst(event.x,z,'green',8);toast(t('+{n} MUNIZIONI',{n:event.gain??0}));if(audioAllowed())combatAudio.click();}
+      else if(event.type==='ammo-empty'){toast(t('Arma scarica! Raccogli le casse di munizioni.'),false,false,2400);}
+      else if(event.type==='pickup'){world.burst(event.x,z,'blue',5);if(audioAllowed())combatAudio.click();}
+      else if(event.type==='gate-grow'){world.impact(event.x,z);}
+      else if(event.type==='barricade-hit'){world.impact(event.x,z);}
+      else if(event.type==='barricade-break'){world.explosion(event.x,z);world.breakCrate(event.x,z,'yellow');world.burst(event.x,z,'white',18);navigator.vibrate?.(event.text==='shot'?60:[80,40,80]);if(audioAllowed()){combatAudio.explosion();if(event.text!=='shot')combatAudio.warning();}}
       else if(event.type==='drop-land'||event.type==='entry-land'){world.burst(event.x,z,'yellow',4);}
-      else if(event.type==='drop-contact'&&event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'red',3);}
+      else if(event.type==='drop-contact'&&event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'yellow',3);}
       else if(event.type==='powerup'){world.burst(event.x,z,'yellow',16);playCasino('bonus');}
       else if(event.type==='explosion'){world.explosion(event.x,z);if(!event.silent&&audioAllowed())combatAudio.explosion();}
-      else if(event.type==='kill'){if(event.victim)world.launchEnemy(event.victim.id,event.x,z,event.victim.scale,event.victim.blastX,event.victim.blastDistance-game.distance+3);else if(event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'red',3);}}
-      else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'red',2);}
+      else if(event.type==='kill'){if(event.victim)world.launchEnemy(event.victim.id,event.x,z,event.victim.scale,event.victim.blastX,event.victim.blastDistance-game.distance+3);else if(event.fallen){world.enemyCrowd.fall([{id:event.fallen.id,x:event.x,z,scale:event.fallen.scale}]);world.burst(event.x,z,'yellow',2);}}
+      else if(event.type==='hurt'){world.squad.fall(event.casualties??[]);frameLoss+=event.loss??1;world.burst(event.x,z,'blue',2);}
       else if(event.type==='guard'){world.burst(event.x,z,'yellow',6);}
       else if(event.type==='round-clear'){openRoundShop();}
       else if(event.type==='end'){resultsPending=true;combatAudio.stop();}

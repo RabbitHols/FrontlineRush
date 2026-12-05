@@ -1,14 +1,26 @@
+import {AMMO_REFILL} from './ammo';
 import {renderScaling} from './render-resolution';
 import {entryPose} from './encounter-sequence';
 import {gateCopy} from './gate-presentation';
 import {t} from './i18n';
 import {InstanceBatch} from './instance-batch';
-import { Engine, Scene, Color3, Color4, Vector3, FreeCamera, Camera, HemisphericLight, DirectionalLight, MeshBuilder, Mesh, StandardMaterial, TransformNode, DynamicTexture, ShadowGenerator } from '@babylonjs/core';
-import type { Game,Obstacle,ShootPowerup } from './game';
+import {CombatEffects} from './combat-effects';
+import {formation} from './troops';
+import { Engine, Scene, Color3, Color4, Vector3, Matrix, FreeCamera, Camera, HemisphericLight, DirectionalLight, MeshBuilder, Mesh, StandardMaterial, TransformNode, DynamicTexture, ShadowGenerator } from '@babylonjs/core';
+import { BARRICADE_DISPLAY,type Game,type Obstacle,type ShootPowerup,type Pickup,type Enemy } from './game';
+import type { GateChoice } from './weapons';
+import { PropLibrary } from './props';
 import { Squad } from './squad';
 import { SoldierAssets } from './soldier-assets';
 import { CoastalEnvironment } from './environment';
-import { PLAYER_SPEED } from './progression';
+import { PLAYER_SPEED,VISIBLE_SQUAD } from './progression';
+/** Nearest infantry drawn with the full animated model; the rest of a horde uses a light figure. */
+export const FULL_ENEMIES=120;
+export const MAX_AIRBORNE=48;
+/** Chase camera, tuned for portrait phones. */
+export const CAMERA={height:17,back:-16,target:9};
+const SPARK_LIMIT=360;
+type Spark={x:number;y:number;z:number;vx:number;vy:number;vz:number;life:number;color:string};
 export class World {
   engine: Engine; scene: Scene; camera: FreeCamera;
   readonly ready: Promise<void>;
@@ -16,9 +28,21 @@ export class World {
   coast: CoastalEnvironment;
   private assetsLoaded = false;
   private shadows: ShadowGenerator;
-  player: TransformNode; squad: Squad; enemyCrowd:Squad; playerBullets:InstanceBatch;tracerGlow:InstanceBatch;specialBullets:InstanceBatch;specialGlow:InstanceBatch;obstacleMeshes=new Map<number,TransformNode>(); shooterRings:InstanceBatch;dropRings:InstanceBatch; healthBars=new Map<number,{root:TransformNode;fill:Mesh;ratio:number}>(); enemyMeshes = new Map<number, TransformNode>(); gateMeshes: TransformNode[] = [];
+  player: TransformNode; squad: Squad; enemyCrowd:Squad; combat:CombatEffects;obstacleMeshes=new Map<number,TransformNode>(); shooterRings:InstanceBatch;dropRings:InstanceBatch; healthBars=new Map<number,{root:TransformNode;fill:Mesh;ratio:number}>(); enemyMeshes = new Map<number, TransformNode>(); gateMeshes: TransformNode[] = [];
   private gateKey=''; private biomeId=0;
-  enemyBulletMeshes = new Map<number, Mesh>();
+  props:PropLibrary;
+  barricadeMeshes=new Map<number,TransformNode>();
+  private ammoBoxes!:InstanceBatch;private ammoLabels!:InstanceBatch;
+  private pickupBlocks!:InstanceBatch;private pickupFaces=new Map<number,InstanceBatch>();
+  /** Far horde units: one low-poly figure per unit, all in one draw call. */
+  farCrowd!:InstanceBatch;
+  private allyTank:TransformNode|undefined;
+  private sparkBatches=new Map<string,InstanceBatch>();
+  get playerBullets(){return this.combat.rounds;}
+  get tracerGlow(){return this.combat.trails;}
+  get specialBullets(){return this.combat.heavyRounds;}
+  get specialGlow(){return this.combat.heavyTrails;}
+  get enemyBulletMeshes(){return this.combat.enemyBulletMeshes;}
   powerupMeshes=new Map<number,TransformNode>();
   private alliedGiant:TransformNode|undefined;
   bridgeMeshes=new Map<number,TransformNode>();
@@ -52,10 +76,11 @@ export class World {
       let root=this.powerupMeshes.get(data.id);
       if(!root){
         root=new TransformNode('shootable-powerup',this.scene);
-        this.box('powerup-crate',2.2,1.3,1.2,'gateBlue',0,.75,0,root);
+        if(!this.props.create('container',root,.9))this.box('powerup-crate',2.2,1.3,1.2,'gateBlue',0,.75,0,root);
+        if(data.reward==='tank'){const tank=this.props.create('tank',root,.8);if(tank)tank.position.y=2;}
         const texture=new DynamicTexture('powerup-counter',{width:512,height:320},this.scene,false);
         const mat=new StandardMaterial('powerup-label',this.scene);mat.diffuseTexture=texture;mat.emissiveColor=Color3.White();mat.disableLighting=true;
-        const label=MeshBuilder.CreatePlane('powerup-label',{width:3.3,height:2.1,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.parent=root;label.position.set(0,2.1,-.7);label.material=mat;
+        const label=MeshBuilder.CreatePlane('powerup-label',{width:3.3,height:2.1,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.parent=root;label.position.set(0,data.reward==='tank'?4.6:3.3,-1.1);label.material=mat;
         root.metadata={texture,key:''};this.powerupMeshes.set(data.id,root);
       }
       root.position.set(data.lane*2.35,0,data.distance-this.game.distance+3);root.setEnabled(root.position.z<75);
@@ -63,7 +88,7 @@ export class World {
       if(root.metadata.key!==key){
         const texture=root.metadata.texture as DynamicTexture,ctx=texture.getContext() as CanvasRenderingContext2D;
         ctx.fillStyle='#1676ed';ctx.fillRect(0,0,512,320);ctx.textAlign='center';ctx.fillStyle='#ffffff';
-        ctx.font='900 43px Arial';ctx.fillText(t(data.reward==='giant'?'GIGANTE':data.reward==='heavy'?'COLPI PESANTI':data.reward==='grenade'?'LANCIABOMBE':'Rinforzi'),256,58,480);
+        ctx.font='900 43px Arial';ctx.fillText(t(data.reward==='tank'?'CARRO ARMATO':data.reward==='giant'?'GIGANTE':data.reward==='heavy'?'COLPI PESANTI':data.reward==='grenade'?'LANCIABOMBE':'Rinforzi'),256,58,480);
         ctx.font='900 164px Arial';ctx.strokeStyle='#10427f';ctx.lineWidth=7;ctx.strokeText(String(data.hp),256,238);ctx.fillText(String(data.hp),256,238);
         texture.update();root.metadata.key=key;
       }
@@ -72,6 +97,7 @@ export class World {
   airborne:{id:number;x:number;z:number;y:number;scale:number;age:number;vx:number;vz:number;vy:number;spin:number;yaw:number;heading:number;roll:number}[]=[];
   blasts:{mesh:Mesh;age:number}[]=[];
   launchEnemy(id:number,x:number,z:number,scale:number,blastX:number,blastZ:number){
+    if(this.airborne.length>=MAX_AIRBORNE||z>100||z< -8)return;
     // Stable per-unit variation breaks up rows instead of translating a whole formation.
     const random=(salt:number)=>{const n=Math.sin(id*127.1+salt*311.7)*43758.5453;return n-Math.floor(n);};
     const dx=x-blastX,dz=z-blastZ;
@@ -87,16 +113,16 @@ export class World {
     const mesh=MeshBuilder.CreateTorus('blast-wave',{diameter:1,thickness:.15,tessellation:24},this.scene);
     mesh.material=this.mats.yellow;mesh.position.set(x,.2,z);this.blasts.push({mesh,age:0});
   }
-  scenery: {node: TransformNode; z: number}[] = []; sparks: {mesh: Mesh; life: number; vx: number; vz: number}[] = [];
+  scenery: {node: TransformNode; z: number}[] = []; sparks: Spark[] = [];
   mats: Record<string, StandardMaterial> = {}; shadow: StandardMaterial; previewDistance = 0;
   constructor(public canvas: HTMLCanvasElement, public game: Game) {
     this.engine = new Engine(canvas, true, {stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance'});
-    this.scene = new Scene(this.engine); this.scene.clearColor = Color4.FromHexString('#86b9baff'); this.scene.fogMode = Scene.FOGMODE_LINEAR; this.scene.fogStart = 65; this.scene.fogEnd = 120; this.scene.fogColor = Color3.FromHexString('#86b9ba');
+    this.scene = new Scene(this.engine); this.scene.clearColor = Color4.FromHexString('#86b9baff'); this.scene.fogMode = Scene.FOGMODE_LINEAR; this.scene.fogStart = 45; this.scene.fogEnd = 100; this.scene.fogColor = Color3.FromHexString('#86b9ba');
     this.camera = new FreeCamera('camera', new Vector3(0, 15, -18), this.scene); this.camera.setTarget(new Vector3(0, 0, 14)); this.camera.mode = Camera.PERSPECTIVE_CAMERA; this.camera.minZ = .1; this.camera.maxZ = 180;
     const light = new HemisphericLight('ambient', new Vector3(.3, 1, -.4), this.scene); light.intensity = .7; light.groundColor = Color3.FromHexString('#657180');
     const sun = new DirectionalLight('sun', new Vector3(-.6, -1, .6), this.scene); sun.intensity = 1.15; sun.position.set(-12, 25, -10); sun.shadowFrustumSize = 48; sun.shadowMinZ = 1; sun.shadowMaxZ = 100;
     this.shadows = new ShadowGenerator(1024, sun); this.shadows.usePercentageCloserFiltering = true; this.shadows.filteringQuality = ShadowGenerator.QUALITY_LOW; this.shadows.bias = .001; this.shadows.normalBias = .025; this.shadows.setDarkness(.3);
-    for (const [name, hex] of Object.entries({ road:'#777f84', wall:'#405864', line:'#eee9da', edge:'#aab4ba', sand:'#d8ba87', cliff:'#be9568', water:'#377d9b', blue:'#1676ed', blueDark:'#2452a0', skin:'#ffdab2', helmet:'#83e5ff', black:'#1c3442', red:'#e24640', redDark:'#a62d32', yellow:'#fff2a1', white:'#ecf5e8', green:'#7eecad', gateBlue:'#1676ed', gatePurple:'#b99aff', gateOrange:'#ffc06a', tree:'#5f8c74', trunk:'#8b7158' })) this.mats[name] = this.material(name, hex);
+    for (const [name, hex] of Object.entries({ road:'#777f84', wall:'#405864', line:'#eee9da', edge:'#aab4ba', sand:'#d8ba87', cliff:'#be9568', water:'#377d9b', blue:'#1676ed', blueDark:'#2452a0', skin:'#ffdab2', helmet:'#83e5ff', black:'#1c3442', red:'#e24640', redDark:'#a62d32', yellow:'#fff2a1', white:'#ecf5e8', green:'#7eecad', gateBlue:'#1676ed', gateGold:'#ffc23d', gatePurple:'#b99aff', gateOrange:'#ffc06a', tree:'#5f8c74', trunk:'#8b7158' })) this.mats[name] = this.material(name, hex);
     this.mats.hostile=this.material('hostile-tracer','#ff693d');this.mats.hostile.emissiveColor=Color3.FromHexString('#ff4b18');this.mats.hostile.disableLighting=true;
     this.mats.red.emissiveColor=Color3.FromHexString('#b5260b');
     this.mats.yellow.emissiveColor = Color3.FromHexString('#e8c35b');
@@ -107,18 +133,31 @@ export class World {
     this.assets = new SoldierAssets(this.scene);
     this.squad=new Squad(this.scene,this.player);
     this.enemyCrowd=new Squad(this.scene,new TransformNode('enemy-crowd',this.scene),'red');
-    this.mats.cyan=this.material('tracer-cyan','#4ce8ff');this.mats.cyan.emissiveColor=Color3.FromHexString('#32d5ff');
-    const core=this.material('tracer-core','#edffff');core.emissiveColor=Color3.FromHexString('#bcfcff');core.disableLighting=true;
-    const halo=this.material('tracer-glow','#32b9ff');halo.emissiveColor=Color3.FromHexString('#32b9ff');halo.disableLighting=true;halo.alpha=.28;halo.alphaMode=Engine.ALPHA_ADD;
-    const bullet=MeshBuilder.CreateSphere('player-projectiles',{diameter:1,segments:6},this.scene);bullet.material=core;this.playerBullets=new InstanceBatch(bullet);
-    const trail=MeshBuilder.CreateSphere('projectile-glow',{diameter:1,segments:6},this.scene);trail.material=halo;this.tracerGlow=new InstanceBatch(trail);
-    const specialCore=this.material('special-core','#fff0a0');specialCore.emissiveColor=Color3.FromHexString('#ffcd45');specialCore.disableLighting=true;
-    const specialHalo=this.material('special-halo','#ff9c26');specialHalo.emissiveColor=Color3.FromHexString('#ff9c26');specialHalo.disableLighting=true;specialHalo.alpha=.4;specialHalo.alphaMode=Engine.ALPHA_ADD;
-    const special=MeshBuilder.CreateSphere('special-projectiles',{diameter:1,segments:6},this.scene);special.material=specialCore;this.specialBullets=new InstanceBatch(special);
-    const specialTrail=MeshBuilder.CreateSphere('special-trails',{diameter:1,segments:6},this.scene);specialTrail.material=specialHalo;this.specialGlow=new InstanceBatch(specialTrail);
+    this.combat=new CombatEffects(this.scene);
+    this.props=new PropLibrary(this.scene);
+    const block=MeshBuilder.CreateBox('pickup-blocks',{width:1.75,height:1.05,depth:.3},this.scene);block.material=this.mats.blueDark;this.pickupBlocks=new InstanceBatch(block);
+    const ammoBox=MeshBuilder.CreateBox('ammo-crates',{width:1.55,height:.9,depth:1.05},this.scene);
+    ammoBox.material=this.material('ammo-crate','#4b7546');this.ammoBoxes=new InstanceBatch(ammoBox);
+    const ammoTexture=new DynamicTexture('ammo-label',{width:256,height:160},this.scene,false),ac=ammoTexture.getContext() as CanvasRenderingContext2D;
+    ac.fillStyle='#324d2d';ac.fillRect(0,0,256,160);ac.strokeStyle='#ffdd83';ac.lineWidth=7;ac.strokeRect(4,4,248,152);
+    ac.fillStyle='#ffdd83';for(let i=0;i<3;i++){const x=43+i*25;ac.fillRect(x,64,16,50);ac.beginPath();ac.moveTo(x,64);ac.lineTo(x+8,40);ac.lineTo(x+16,64);ac.fill();}
+    ac.font='900 62px Arial';ac.textAlign='center';ac.textBaseline='middle';ac.fillText('+'+AMMO_REFILL,181,86,120);ammoTexture.update();
+    const ammoMat=new StandardMaterial('ammo-label',this.scene);ammoMat.diffuseTexture=ammoTexture;ammoMat.emissiveColor=Color3.White();ammoMat.disableLighting=true;
+    const ammoFace=MeshBuilder.CreatePlane('ammo-labels',{width:1.48,height:.88,sideOrientation:Mesh.DOUBLESIDE},this.scene);ammoFace.material=ammoMat;this.ammoLabels=new InstanceBatch(ammoFace);
+    // A low-poly soldier silhouette for the far horde: body, head and helmet in one mesh.
+    const body=MeshBuilder.CreateCylinder('horde-body',{height:.95,diameterTop:.42,diameterBottom:.52,tessellation:6},this.scene);body.position.y=.55;
+    const head=MeshBuilder.CreateSphere('horde-head',{diameter:.44,segments:3},this.scene);head.position.y=1.22;
+    const figure=Mesh.MergeMeshes([body,head],true)!;figure.name='far-horde';
+    // Match the full model's grounded 2.05-unit height. The old 1.44 divisor
+    // measured the top from the origin, not height: the feet started at y=.075.
+    const bounds=figure.getBoundingInfo().boundingBox;
+    const scale=2.05/(bounds.maximum.y-bounds.minimum.y);
+    figure.bakeTransformIntoVertices(Matrix.Translation(0,-bounds.minimum.y,0).multiply(Matrix.Scaling(scale,scale,scale)));
+
+    const hordeMat=this.material('far-horde','#cf3a32');hordeMat.emissiveColor=Color3.FromHexString('#3a0a08');figure.material=hordeMat;this.farCrowd=new InstanceBatch(figure);
     const ring=MeshBuilder.CreateTorus('shooter-rings',{diameter:1,thickness:.07,tessellation:12},this.scene);ring.material=this.mats.yellow;this.shooterRings=new InstanceBatch(ring);
     const dropRing=MeshBuilder.CreateTorus('drop-markers',{diameter:1,thickness:.08,tessellation:12},this.scene);dropRing.material=this.mats.red;this.dropRings=new InstanceBatch(dropRing);
-    this.ready = Promise.all([this.assets.load(),this.coast.ready,this.squad.ready,this.enemyCrowd.ready]).then(() => {
+    this.ready = Promise.all([this.assets.load(),this.coast.ready,this.squad.ready,this.enemyCrowd.ready,this.combat.ready,this.props.ready]).then(() => {
       this.coast.configure(this.game.config);
       this.assetsLoaded = true;
       for(const root of this.bridgeMeshes.values())root.dispose();this.bridgeMeshes.clear();
@@ -169,22 +208,28 @@ export class World {
   gate(index:number){
     const data=this.game.gates[index];const root=new TransformNode('gate',this.scene);
     for(const [side,choice] of [[-1,data.left],[1,data.right]] as const){
-      const x=side*2.35;const copy=gateCopy(choice,this.game.soldiers);const negative=choice.op!=='+'&&choice.op!=='×';const color=negative?'red':'gateBlue';
+      const x=side*2.35;const copy=gateCopy(choice,this.game.soldiers);const negative=choice.op!=='+'&&choice.op!=='×';const color=negative?'red':choice.grow?'gateGold':'gateBlue';
       this.box('gate-post',.14,3.6,.16,color,x-2.15,1.8,0,root);this.box('gate-post',.14,3.6,.16,color,x+2.15,1.8,0,root);
       this.box('gate-top',4.4,.15,.2,color,x,3.6,0,root);
       const pane=this.box('field',4.15,3.2,.04,color,x,1.8,0,root);const mat=this.mats[color].clone('transparent-gate');mat.alpha=.14;mat.backFaceCulling=false;pane.material=mat;
-      const texture=new DynamicTexture('gate-label',{width:512,height:256},this.scene,false);const ctx=texture.getContext() as CanvasRenderingContext2D;
-      ctx.fillStyle=negative?'#e24640':'#1676ed';ctx.fillRect(0,0,512,256);
-      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.strokeStyle=negative?'#6c1714':'#10427f';ctx.lineWidth=8;ctx.lineJoin='round';
-      if(choice.weapon){ctx.font='900 42px Arial';ctx.fillText(copy.title,256,47,478);}
-      ctx.font=choice.weapon?'900 128px Arial':'900 162px Arial';
-      const number=choice.op+choice.value,y=choice.weapon?157:137;ctx.strokeText(number,256,y,470);ctx.fillText(number,256,y,470);texture.update();
+      const texture=new DynamicTexture('gate-label',{width:512,height:256},this.scene,false);
+      this.drawGateLabel(texture,choice,copy.title,negative);(root.metadata??={labels:[]}).labels.push({texture,choice,title:copy.title,negative,shown:choice.value});
       const label=MeshBuilder.CreatePlane('label',{width:3.6,height:1.8,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.position.set(x,2.55,-.08);label.parent=root;const labelMat=new StandardMaterial('labelMat',this.scene);labelMat.diffuseTexture=texture;labelMat.emissiveColor=Color3.White();labelMat.disableLighting=true;label.material=labelMat;
     }
     return root;
   }
+  private drawGateLabel(texture:DynamicTexture,choice:GateChoice,title:string,negative:boolean){
+    const ctx=texture.getContext() as CanvasRenderingContext2D,grow=!!choice.grow;
+    ctx.fillStyle=negative?'#e24640':grow?'#ffc23d':'#1676ed';ctx.fillRect(0,0,512,256);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=grow?'#3a2600':'#fff';ctx.strokeStyle=negative?'#6c1714':grow?'#fff3c8':'#10427f';ctx.lineWidth=8;ctx.lineJoin='round';
+    if(choice.weapon){ctx.font='900 42px Arial';ctx.fillText(title,256,47,478);}
+    ctx.font=choice.weapon?'900 128px Arial':'900 162px Arial';
+    const number=choice.op+choice.value,y=choice.weapon?157:137;ctx.strokeText(number,256,y,470);ctx.fillText(number,256,y,470);texture.update();
+  }
   private syncGates(){
-    const key=this.game.gates.map(g=>`${g.id}:${[g.left,g.right].map(c=>`${c.op}:${c.value}:${c.weapon??''}:${c.weapon&&this.game.soldiers<=c.value?1:0}`).join(',')}`).join(',');if(key===this.gateKey)return;this.gateKey=key;
+    // Growing values are redrawn in place; only structural changes rebuild the gates.
+    for(const root of this.gateMeshes)for(const label of root.metadata?.labels??[])if(label.shown!==label.choice.value){label.shown=label.choice.value;this.drawGateLabel(label.texture,label.choice,label.title,label.negative);}
+    const key=this.game.gates.map(g=>`${g.id}:${[g.left,g.right].map(c=>`${c.op}:${c.grow?'grow':c.value}:${c.weapon??''}:${c.weapon&&this.game.soldiers<=c.value?1:0}`).join(',')}`).join(',');if(key===this.gateKey)return;this.gateKey=key;
     for(const root of this.gateMeshes){for(const mesh of root.getChildMeshes())if(mesh.name==='label'||mesh.name==='field')mesh.material?.dispose(false,true);root.dispose();}
     this.gateMeshes=this.game.gates.map((_,i)=>this.gate(i));
   }
@@ -215,17 +260,64 @@ export class World {
       if(obstacle.brokenLane){const broken=root.metadata.lanes.get(obstacle.brokenLane) as TransformNode|undefined;if(broken){broken.rotation.x+=(1.5-broken.rotation.x)*Math.min(1,dt*10);broken.position.y+=(-1-broken.position.y)*Math.min(1,dt*8);}}
     }
   }
-  flash(x:number,y:number,z:number){if(this.sparks.length>=140)return;const mesh=MeshBuilder.CreateSphere('muzzle-flash',{diameter:1,segments:6},this.scene);mesh.material=this.mats.yellow;mesh.position.set(x,y,z);mesh.scaling.setAll(.28);this.sparks.push({mesh,life:.13,vx:0,vz:0});}
+  private disposeLabelled(root:TransformNode){for(const m of root.getChildMeshes())if(m.name==='barricade-label')m.material?.dispose(false,true);root.dispose();}
+  /** Barricade: Quaternius barrier on sandbags, with its remaining strength painted above it. */
+  private syncBarricades(dt:number){
+    const g=this.game,live=new Set(g.barricades.map(b=>b.id));
+    for(const [id,root] of this.barricadeMeshes)if(!live.has(id)){this.disposeLabelled(root);this.barricadeMeshes.delete(id);}
+    for(const barricade of g.barricades){
+      let root=this.barricadeMeshes.get(barricade.id);
+      if(!root){
+        root=new TransformNode('barricade',this.scene);
+        if(!this.props.create('barrier',root)){this.box('barricade-wall',4,2.6,.6,'redDark',0,1.3,0,root);for(let i=0;i<7;i++){const s=this.box('barricade-stripe',.27,1.1,.04,i%2?'yellow':'black',(i-3)*.52,1.3,-.32,root);s.rotation.z=-.42;}}
+        const bags=this.props.create('sandbags',root,.7);if(bags)bags.position.z=-1.1;
+        const texture=new DynamicTexture('barricade-counter',{width:512,height:200},this.scene,false);
+        const mat=new StandardMaterial('barricade-label',this.scene);mat.diffuseTexture=texture;mat.emissiveColor=Color3.White();mat.disableLighting=true;
+        const label=MeshBuilder.CreatePlane('barricade-label',{width:3.4,height:1.33,sideOrientation:Mesh.DOUBLESIDE},this.scene);label.parent=root;label.position.set(0,4,-.6);label.material=mat;
+        root.metadata={texture,shown:-1,shake:0};this.barricadeMeshes.set(barricade.id,root);
+      }
+      const shown=Math.ceil(barricade.hp*BARRICADE_DISPLAY);
+      if(shown!==root.metadata.shown){
+        if(root.metadata.shown>0)root.metadata.shake=.14;root.metadata.shown=shown;
+        const texture=root.metadata.texture as DynamicTexture,ctx=texture.getContext() as CanvasRenderingContext2D;
+        ctx.fillStyle='#2b3138';ctx.fillRect(0,0,512,200);ctx.fillStyle='#f2c53d';for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(i*64-20,200);ctx.lineTo(i*64+12,200);ctx.lineTo(i*64+44,170);ctx.lineTo(i*64+12,170);ctx.fill();}
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 150px Arial';ctx.lineWidth=10;ctx.strokeStyle='#111';ctx.fillStyle='#fff';ctx.strokeText(String(shown),256,88,480);ctx.fillText(String(shown),256,88,480);texture.update();
+      }
+      const shake=root.metadata.shake as number;root.metadata.shake=Math.max(0,shake-dt);
+      root.position.set(barricade.lane*2.35+(shake>0?Math.sin(g.elapsed*90)*shake*.5:0),0,barricade.distance-g.distance+3);root.setEnabled(root.position.z<90);
+    }
+  }
+  /** "+1" blocks: one instanced block and one instanced face per value. */
+  private syncPickups(){
+    const g=this.game,ammo=g.ammoPickups.filter(p=>!p.taken&&p.distance-g.distance<80&&p.distance-g.distance> -4);
+    this.ammoBoxes.update(ammo,p=>({x:p.lane*2.35,y:.52,z:p.distance-g.distance+3,sx:1,sy:1,sz:1}));
+    this.ammoLabels.update(ammo,p=>({x:p.lane*2.35,y:.56,z:p.distance-g.distance+2.46,sx:1,sy:1,sz:1}));
+    const visible=g.pickups.filter(p=>!p.taken&&p.distance-g.distance<80);
+    this.pickupBlocks.update(visible,p=>({x:p.lane*2.35,y:.55,z:p.distance-g.distance+3,sx:1,sy:1,sz:1}));
+    const byValue=new Map<number,Pickup[]>();for(const p of visible){const list=byValue.get(p.value);if(list)list.push(p);else byValue.set(p.value,[p]);}
+    for(const value of byValue.keys())if(!this.pickupFaces.has(value)){
+      const texture=new DynamicTexture('pickup-face',{width:256,height:150},this.scene,false),ctx=texture.getContext() as CanvasRenderingContext2D;
+      ctx.fillStyle='#1676ed';ctx.fillRect(0,0,256,150);ctx.strokeStyle='#8fc4ff';ctx.lineWidth=8;ctx.strokeRect(4,4,248,142);
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 104px Arial';ctx.lineWidth=7;ctx.strokeStyle='#10427f';ctx.fillStyle='#fff';ctx.strokeText('+'+value,128,80);ctx.fillText('+'+value,128,80);texture.update();
+      const mat=new StandardMaterial('pickup-face',this.scene);mat.diffuseTexture=texture;mat.emissiveColor=Color3.White();mat.disableLighting=true;
+      const face=MeshBuilder.CreatePlane('pickup-faces',{width:1.7,height:1},this.scene);face.material=mat;this.pickupFaces.set(value,new InstanceBatch(face));
+    }
+    for(const [value,batch] of this.pickupFaces)batch.update(byValue.get(value)??[],p=>({x:p.lane*2.35,y:.57,z:p.distance-g.distance+3-.17,sx:1,sy:1,sz:1}));
+  }
+  flash(x:number,y:number,z:number,enemy=false){this.combat.flash(x,y,z,enemy);}
+  impact(x:number,z:number){this.combat.impact(x,z);}
   rebuild(){
     for(const root of this.bridgeMeshes.values())root.dispose();this.bridgeMeshes.clear();
-    this.squad.reset();this.enemyCrowd.reset();this.playerBullets.clear();this.tracerGlow.clear();this.specialBullets.clear();this.specialGlow.clear();this.shooterRings.clear();for(const root of this.obstacleMeshes.values())this.disposeObstacle(root);this.obstacleMeshes.clear();for(const bar of this.healthBars.values())bar.root.dispose();this.healthBars.clear();
+    this.squad.reset();this.enemyCrowd.reset();this.combat.clear();this.shooterRings.clear();for(const root of this.obstacleMeshes.values())this.disposeObstacle(root);this.obstacleMeshes.clear();for(const bar of this.healthBars.values())bar.root.dispose();this.healthBars.clear();
     this.airborne=[];for(const blast of this.blasts)blast.mesh.dispose();this.blasts=[];
     for(const root of this.powerupMeshes.values()){for(const m of root.getChildMeshes())if(m.name==='powerup-label')m.material?.dispose(false,true);root.dispose();}this.powerupMeshes.clear();
-    this.alliedGiant?.dispose();this.alliedGiant=undefined;
+    this.alliedGiant?.dispose();this.alliedGiant=undefined;this.allyTank?.dispose();this.allyTank=undefined;
+    for(const root of this.barricadeMeshes.values())this.disposeLabelled(root);this.barricadeMeshes.clear();
+    this.ammoBoxes.clear();this.ammoLabels.clear();
+    this.pickupBlocks.clear();for(const batch of this.pickupFaces.values())batch.clear();this.farCrowd.clear();
     for(const shard of this.crateShards)shard.mesh.dispose();this.crateShards=[];
-    this.biomeId=0;for(const spark of this.sparks)spark.mesh.dispose();this.sparks=[];
+    this.biomeId=0;this.sparks=[];for(const batch of this.sparkBatches.values())batch.clear();
     for(const mesh of this.enemyMeshes.values()){for(const part of mesh.getChildMeshes())this.shadows.removeShadowCaster(part,false);mesh.dispose();}this.enemyMeshes.clear();
-    for(const mesh of this.enemyBulletMeshes.values())mesh.dispose();this.enemyBulletMeshes.clear();
     this.gateKey='reset';this.syncGates();
   }
   resize(){
@@ -238,41 +330,56 @@ export class World {
   get inputWidth(){return 2*Math.tan(this.camera.fov/2)*this.camera.position.subtract(new Vector3(0,0,3+this.game.offset)).length()*this.canvas.clientWidth/this.canvas.clientHeight;}
   get inputDepth(){return 2*Math.tan(this.camera.fov/2)*this.camera.position.subtract(new Vector3(0,0,3+this.game.offset)).length()/Math.max(.15,Math.sin(this.camera.rotation.x));}
   crateShards:{mesh:Mesh;life:number;vx:number;vy:number;vz:number;spin:number}[]=[];
-  breakCrate(x:number,z:number){
+  breakCrate(x:number,z:number,color='gateBlue'){
     for(let i=0;i<12&&this.crateShards.length<72;i++){
-      const angle=i*Math.PI*2/12,mesh=this.box('crate-shard',.35,.4,.22,'gateBlue',x+Math.cos(angle)*.6,1+(i%3)*.4,z+Math.sin(angle)*.4);
+      const angle=i*Math.PI*2/12,mesh=this.box('crate-shard',.35,.4,.22,color,x+Math.cos(angle)*.6,1+(i%3)*.4,z+Math.sin(angle)*.4);
       this.crateShards.push({mesh,life:.8+(i%3)*.12,vx:Math.cos(angle)*(3+i%3),vy:3+i%4,vz:Math.sin(angle)*4,spin:(i%2?1:-1)*8});
     }
   }
-  burst(x:number,z:number,color:string,count=6){for(let i=0;i<count&&this.sparks.length<140;i++){const m=this.box('spark',.15,.15,.15,color,x,.8,z);this.sparks.push({mesh:m,life:.35+Math.random()*.25,vx:(Math.random()-.5)*8,vz:(Math.random()-.5)*8});}}
+  burst(x:number,z:number,color:string,count=6){for(let i=0;i<count&&this.sparks.length<SPARK_LIMIT;i++)this.sparks.push({x,y:.8,z,vx:(Math.random()-.5)*8,vy:1+Math.random()*2.5,vz:(Math.random()-.5)*8,life:.35+Math.random()*.25,color});}
+  /** All sparks of one colour share one instanced box: no mesh is created per spark. */
+  private updateSparks(dt:number,travel:number){
+    for(let i=this.sparks.length-1;i>=0;i--){const s=this.sparks[i];s.life-=dt;s.x+=s.vx*dt;s.z+=s.vz*dt-travel;s.y+=s.vy*dt;s.vy-=5*dt;if(s.life<=0){this.sparks[i]=this.sparks[this.sparks.length-1];this.sparks.pop();}}
+    const byColor=new Map<string,Spark[]>();for(const s of this.sparks){const list=byColor.get(s.color);if(list)list.push(s);else byColor.set(s.color,[s]);}
+    for(const color of byColor.keys())if(!this.sparkBatches.has(color)){const mesh=MeshBuilder.CreateBox('sparks-'+color,{size:.15},this.scene);mesh.material=this.mats[color]??this.mats.yellow;this.sparkBatches.set(color,new InstanceBatch(mesh));}
+    for(const [color,batch] of this.sparkBatches)batch.update(byColor.get(color)??[],s=>{const size=Math.max(.01,s.life*2);return {x:s.x,y:s.y,z:s.z,sx:size,sy:size,sz:size};});
+  }
   update(dt:number,time:number){
     const g=this.game;const ready=g.phase==='ready';const distance=g.distance;
     const cameraX=ready && window.innerWidth>700 ? -7 : 0;
-    const crowdZoom=Math.min(1,Math.max(0,(Math.ceil(Math.max(g.soldiers,this.squad.count+this.squad.pendingLosses)/5)-3)/7));
+    const crowdZoom=Math.min(2.5,Math.max(0,(formation(Math.min(VISIBLE_SQUAD,Math.max(g.soldiers,this.squad.count+this.squad.pendingLosses))).depth-2.6)/4.2));
     const cameraBlend=Math.min(1,dt*4);const ambush=!!g.overrun;const animationTime=g.elapsed+(g.overrun?.age??0);
     this.camera.position.x+=(cameraX-this.camera.position.x)*cameraBlend;
-    this.camera.position.y+=(15+crowdZoom*2+(ambush?2:0)-this.camera.position.y)*cameraBlend;
-    this.camera.position.z+=(-18-crowdZoom*8-(ambush?5:0)-this.camera.position.z)*cameraBlend;
-    this.camera.setTarget(new Vector3(this.camera.position.x,0,(ambush?4:14)+crowdZoom));
-    this.syncGates();this.syncObstacles(dt);this.syncPowerups();this.syncBridges();
+    // Close chase camera: the squad sits low on screen and the approaching crowd fills the rest.
+    this.camera.position.y+=(CAMERA.height+crowdZoom*2+(ambush?2:0)-this.camera.position.y)*cameraBlend;
+    this.camera.position.z+=(CAMERA.back-crowdZoom*6-(ambush?5:0)-this.camera.position.z)*cameraBlend;
+    this.camera.setTarget(new Vector3(this.camera.position.x,0,(ambush?4:CAMERA.target)+crowdZoom));
+    this.syncGates();this.syncObstacles(dt);this.syncPowerups();this.syncBridges();this.syncBarricades(dt);this.syncPickups();
     if(this.biomeId!==g.config.id){this.biomeId=g.config.id;this.coast.configure(g.config);this.scene.fogColor=Color3.FromHexString(g.config.fog);this.scene.clearColor=Color4.FromHexString(g.config.fog+'ff');}
     this.coast.update(distance,time);
     for(const item of this.scenery)item.node.position.z=((item.z-distance)%180+180)%180-15;
     this.player.position.set(g.troops.center(g.x),0,3+g.offset);
     this.squad.weapon=g.activeWeapon;
-    this.squad.display(g.giantActive?g.troops.units.slice(1):g.troops.units,dt,g.elapsed,g.phase==='playing');
+    this.squad.display(g.giantActive?g.troops.units.slice(1):g.troops.units,dt,g.elapsed,g.phase==='playing',0,g.phase==='playing'&&g.shotTimer>0);
     if(g.giantActive){
       this.alliedGiant??=this.assets.create(false,true);this.alliedGiant.setEnabled(true);this.alliedGiant.scaling.setAll(1.7);
       this.alliedGiant.position.set(this.player.position.x,0,5.3+g.offset);
-      this.assets.animate(this.alliedGiant,g.elapsed,g.phase==='playing',g.phase==='playing');
+      this.assets.animate(this.alliedGiant,g.elapsed,g.phase==='playing',g.phase==='playing'&&g.ammo>0);
     }else this.alliedGiant?.setEnabled(false);
+    if(g.tankActive){
+      if(!this.allyTank){this.allyTank=new TransformNode('ally-tank',this.scene);if(!this.props.create('tank',this.allyTank,1.3)){this.box('tank-hull',2.2,1,3,'blueDark',0,.6,0,this.allyTank);this.box('tank-turret',1.3,.7,1.4,'blue',0,1.4,0,this.allyTank);this.box('tank-gun',.25,.25,2,'black',0,1.45,1.5,this.allyTank);}}
+      this.allyTank.setEnabled(true);this.allyTank.position.set(this.player.position.x,0,3+g.offset-g.troops.depth-1.8);
+    }else this.allyTank?.setEnabled(false);
     g.gates.forEach((gate,i)=>{const m=this.gateMeshes[i];m.setEnabled(!gate.passed && gate.distance-distance<75);m.position.z=gate.distance-distance+3;});
-    const visibleEnemies=g.enemies.filter(e=>!e.dead&&e.distance-distance<90&&e.distance-distance>(ambush?-25:-4));
-    const infantry=visibleEnemies.filter(e=>!e.boss);
+    const visibleEnemies=g.enemies.filter(e=>!e.dead&&e.distance-distance<100&&e.distance-distance>(ambush?-25:-4));
+    let infantry=visibleEnemies.filter(e=>!e.boss),far:Enemy[]=[];
+    if(infantry.length>FULL_ENEMIES){const sorted=infantry.sort((a,b)=>a.distance-b.distance);infantry=sorted.slice(0,FULL_ENEMIES);far=sorted.slice(FULL_ENEMIES);}
+    this.farCrowd.update(far,e=>({x:e.x,y:e.caged||g.phase!=='playing'?0:Math.abs(Math.sin(animationTime*9+e.id))*.1,z:e.distance-distance+3,sx:e.scale,sy:e.scale,sz:e.scale}));
     for(const body of this.airborne){body.age+=dt;body.x+=body.vx*dt;body.z+=body.vz*dt-(g.phase==='playing'?PLAYER_SPEED*dt:0);body.y=body.vy*body.age-7*body.age*body.age;body.roll+=body.spin*dt;body.heading+=body.yaw*dt;}
     this.airborne=this.airborne.filter(body=>body.y>-5&&body.age<3);
     for(const casualty of this.enemyCrowd.casualties)casualty.z-=(g.phase==='playing'?PLAYER_SPEED*dt:0);
-    this.enemyCrowd.display([...infantry.map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,scale:e.scale,heading:e.facing??0,...(e.entry?entryPose(e.entry,g.elapsed,e.lane,e.slotX):{})})),...g.skyRaiders.filter(e=>e.age>=e.warning).map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,y:e.y,scale:e.scale})),...this.airborne.map(body=>({...body,hurt:.25}))],dt,animationTime*1.6,g.phase==='playing'||(g.phase==='overrun'&&(g.overrun?.fireAt===null||g.overrun!.age<g.overrun!.fireAt!)),Math.PI);
+    const overrunFiring=g.phase==='overrun'&&g.overrun?.fireAt!=null&&g.overrun.age>=g.overrun.fireAt;
+    this.enemyCrowd.display([...infantry.map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,y:0,scale:e.scale,heading:e.facing??0,idle:!!e.caged,firing:overrunFiring?g.overrun!.attackers.includes(e.id):e.shooter&&e.fireTimer>3,...(e.entry?entryPose(e.entry,g.elapsed,e.lane,e.slotX):{})})),...g.skyRaiders.filter(e=>e.age>=e.warning).map(e=>({id:e.id,x:e.x,z:e.distance-distance+3,y:e.y,scale:e.scale})),...this.airborne.map(body=>({...body,hurt:.25}))],dt,animationTime,g.phase==='playing'||(g.phase==='overrun'&&(g.overrun?.fireAt===null||g.overrun!.age<g.overrun!.fireAt!)),Math.PI);
     this.dropRings.update(g.skyRaiders.filter(e=>!e.landed),e=>({x:e.x,y:.12,z:e.distance-distance+3,sx:.7+Math.sin(g.elapsed*12)*.08,sy:1,sz:.7+Math.sin(g.elapsed*12)*.08}));
     this.shooterRings.update(infantry.filter(e=>e.shooter&&!e.entry),e=>{const s=e.scale*(e.fireTimer<.25?1.35:1);return {x:e.x,y:.12,z:e.distance-distance+3,sx:s,sy:s,sz:s};});
     const giants=new Set(visibleEnemies.filter(e=>e.boss).map(e=>e.id));
@@ -288,16 +395,9 @@ export class World {
         bar.ratio=Math.max(0,enemy.hp/enemy.maxHp);bar.fill.scaling.x=Math.max(.001,bar.ratio);bar.fill.position.x=-1.45*(1-bar.ratio);bar.fill.material=this.mats[bar.ratio>.5?'green':bar.ratio>.2?'yellow':'red'];
       }
     }
-    const hostile=new Set(g.enemyBullets.map(b=>b.id));
-    for(const [id,m]of this.enemyBulletMeshes)if(!hostile.has(id)){m.dispose();this.enemyBulletMeshes.delete(id);}
-    for(const b of g.enemyBullets){let m=this.enemyBulletMeshes.get(b.id);if(!m){m=this.box('hostile-bullet',.30,.30,1.15,'hostile',0,.85,0);this.enemyBulletMeshes.set(b.id,m);}m.scaling.set(b.victimId===undefined?1:.55,b.victimId===undefined?1:.55,b.victimId===undefined?1:.75);m.position.set(b.x,.85,b.distance-distance+3);m.rotation.y=Math.atan2(b.vx,b.vz);}
-    this.playerBullets.update(g.bullets.filter(b=>b.launched!==false&&!b.empowered),b=>({x:b.x,y:b.y??.83,z:b.distance-distance+3,sx:b.weapon==='grenade'?.38:b.weapon==='heavy'?.16:b.weapon==='shotgun'?.13:.10,sy:b.weapon==='grenade'?.38:b.weapon==='heavy'?.16:b.weapon==='shotgun'?.13:.10,sz:b.weapon==='grenade'?.38:b.weapon==='sniper'?1.9:b.weapon==='heavy'?1.2:b.weapon==='rapid'?.6:.85}));
-    this.tracerGlow.update(g.bullets.filter(b=>b.launched!==false&&!b.empowered&&b.weapon!=='grenade'),b=>({x:b.x,y:b.y??.83,z:b.distance-distance+2.55,sx:b.weapon==='heavy'?.32:.24,sy:b.weapon==='heavy'?.32:.24,sz:b.weapon==='piercing'||b.weapon==='sniper'?2.6:1.65}));
+    this.combat.update(g,dt);
     for(let i=this.blasts.length-1;i>=0;i--){const blast=this.blasts[i];blast.age+=dt;blast.mesh.scaling.set(1+blast.age*14,Math.max(.05,1-blast.age*2),1+blast.age*14);blast.mesh.position.z-=(g.phase==='playing'?PLAYER_SPEED*dt:0);if(blast.age>.45){blast.mesh.dispose();this.blasts.splice(i,1);}}
-    const empowered=g.bullets.filter(b=>b.launched!==false&&b.empowered);
-    this.specialBullets.update(empowered,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+3,sx:b.weapon==='grenade'?.52:.18,sy:b.weapon==='grenade'?.52:.18,sz:b.weapon==='grenade'?.52:1.55}));
-    this.specialGlow.update(empowered,b=>({x:b.x,y:b.y??.83,z:b.distance-distance+2.5,sx:.42,sy:.42,sz:b.weapon==='grenade'?.8:2.9}));
     for(let i=this.crateShards.length-1;i>=0;i--){const shard=this.crateShards[i];shard.life-=dt;shard.vy-=14*dt;shard.mesh.position.addInPlaceFromFloats(shard.vx*dt,shard.vy*dt,(shard.vz-(g.phase==='playing'?PLAYER_SPEED:0))*dt);shard.mesh.rotation.x+=shard.spin*dt;shard.mesh.rotation.z+=shard.spin*.6*dt;shard.mesh.scaling.setAll(Math.min(1,Math.max(.01,shard.life*4)));if(shard.life<=0){shard.mesh.dispose();this.crateShards.splice(i,1);}}
-    for(let i=this.sparks.length-1;i>=0;i--){const s=this.sparks[i];s.life-=dt;s.mesh.position.x+=s.vx*dt;s.mesh.position.z+=s.vz*dt-(g.phase==='playing'?PLAYER_SPEED*dt:0);s.mesh.position.y+=dt;s.mesh.scaling.setAll(Math.max(.01,s.life*2));if(s.life<=0){s.mesh.dispose();this.sparks.splice(i,1);}}
+    this.updateSparks(dt,g.phase==='playing'?PLAYER_SPEED*dt:0);
   }
 }

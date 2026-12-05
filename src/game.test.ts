@@ -1,3 +1,4 @@
+import {AmmoSupply} from './ammo';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,17 +6,21 @@ import {Game,applyGate,freshSave,parseSave} from './game';
 import {Director,initialPerformance} from './director';
 import {run} from '../scripts/balance';
 import {slot} from './troops';
-import {ARMY_CAP,LANE_X,startingArmy,shotCount,bulletDamage} from './progression';
+import {ARMY_CAP,START_CAP,VISIBLE_SQUAD,LANE_X,startingArmy,shotCount,bulletDamage} from './progression';
 import {EnemyGrid} from './enemy-grid';
 
 test('legacy campaign saves migrate to endless without losing purchases',()=>{
  for(const version of [1,2]){const s=parseSave(JSON.stringify({version,coins:789,army:3,power:4,best:99,level:10,completed:[1,2],sound:false}));assert.equal(s.version,3);assert.equal(s.coins,789);assert.equal(s.army,3);assert.equal(s.power,4);assert.equal(s.best,99);assert.equal(s.bestTime,0);assert.equal(s.sound,false);}
  assert.deepEqual(parseSave(JSON.stringify(freshSave())),freshSave());assert.throws(()=>parseSave(JSON.stringify({...freshSave(),coins:-1})));assert.throws(()=>parseSave(JSON.stringify({...freshSave(),performance:{}})));
 });
-test('all starting armies and portal choices respect the new limit of 50',()=>{
- assert.equal(ARMY_CAP,50);assert.equal(startingArmy(999),50);assert.equal(applyGate(12,'×',2),24);assert.equal(applyGate(40,'×',3),50);
- for(let army=1;army<=50;army++)for(const op of ['+','×'])assert.ok(applyGate(army,op,100)<=50);
- const g=new Game({...freshSave(),army:99},1);g.start();assert.equal(g.soldiers,50);g.distance=8;g.update(.01);assert.ok(g.soldiers<=50);assert.equal(g.events.find(e=>e.type==='gate')?.troops,50);
+test('squads grow into the hundreds while at most VISIBLE_SQUAD soldiers are drawn',()=>{
+ assert.equal(ARMY_CAP,999);assert.equal(startingArmy(999),START_CAP);assert.equal(applyGate(12,'×',2),24);assert.equal(applyGate(40,'×',3),120);
+ for(let army=1;army<=ARMY_CAP;army+=37)for(const op of ['+','×'])assert.ok(applyGate(army,op,100)<=ARMY_CAP);
+ const g=new Game({...freshSave(),army:99},1);g.start();assert.equal(g.soldiers,START_CAP);
+ g.soldiers=300;g.update(.01);assert.equal(g.troops.units.length,VISIBLE_SQUAD);
+ // A loss is shown as a falling soldier, and a replacement runs in while the count stays above the limit.
+ Reflect.get(g,'loss').call(g,1,g.x,true);assert.equal(g.soldiers,299);assert.equal(g.troops.units.length,VISIBLE_SQUAD);
+ g.soldiers=20;g.update(.01);assert.equal(g.troops.units.length,20);
 });
 test('stronger squads produce larger waves, and each damage event identifies the visual loss',()=>{
  const small=new Director(7).plan(3,12,1,80),large=new Director(7).plan(3,50,1,80);
@@ -104,12 +109,12 @@ test('reinforcements run from behind at full size, join their slots, and freeze 
  for(let i=0;i<150;i++){g.update(1/60);g.events=[];}
  assert.ok(g.troops.units.every(u=>!u.joining));for(let i=0;i<g.troops.units.length;i++){const u=g.troops.units[i],target=slot(i,g.soldiers);assert.ok(Math.abs(u.x-target.x)<.01&&Math.abs(u.z-target.z)<.01);}
 });
-test('enemy streams keep their rows and speed with bounded lateral ripples',()=>{
+test('enemy crowds keep their shape and speed with bounded ripples',()=>{
  const g=new Game({...freshSave(),army:20},5);g.start();g.gates=[];g.obstacles=[];g.shotTimer=999;const group=g.formations.get(1)!;group.distance=100;
  const before=g.enemies.map(e=>({id:e.id,x:e.x,z:e.distance}));
  for(let i=0;i<120;i++){g.targetX=i<60?3.5:-3.5;g.update(1/60);g.events=[];}
  assert.equal(new Set(g.enemies.map(e=>e.speed)).size,1);
- for(let i=1;i<g.enemies.length;i++){assert.ok(Math.abs((g.enemies[i].x-g.enemies[0].x)-(before[i].x-before[0].x))<=.201);assert.ok(Math.abs((g.enemies[i].distance-g.enemies[0].distance)-(before[i].z-before[0].z))<1e-8);}
+ for(let i=1;i<g.enemies.length;i++){assert.ok(Math.abs((g.enemies[i].x-g.enemies[0].x)-(before[i].x-before[0].x))<=.35);assert.ok(Math.abs((g.enemies[i].distance-g.enemies[0].distance)-(before[i].z-before[0].z))<.25);}
  assert.ok(group.distance<100);
 });
 test('giants are occasional single slow enemies with health proportional to squad firepower',()=>{
@@ -136,7 +141,7 @@ test('a full squad is never damaged by an invisible cap-enforcement barrage',()=
  const g=new Game({...freshSave(),army:99},33);g.start();g.elapsed=22;g.gates=[];g.enemies=[];g.formations.clear();g.powerups=[];
  Object.defineProperty(g,'spawnWave',{value:()=>{}});Reflect.set(g,'nextPowerup',Infinity);Reflect.set(g,'nextSkyRaidAt',Infinity);
  for(let i=0;i<600;i++)g.update(.05);
- assert.equal(g.soldiers,50);assert.equal(g.stats.pressureShots,0);assert.equal(g.enemyBullets.length,0);
+ assert.equal(g.soldiers,START_CAP);assert.equal(g.stats.pressureShots,0);assert.equal(g.enemyBullets.length,0);
 });
 
 test('movement snaps to two lanes and no enemy leaves its formation lane',()=>{
@@ -168,12 +173,15 @@ test('archived reference samples retain their extraction provenance',()=>{
 });
 
 
-test('assaults refill outside recovery windows with bounded gaps under extreme firepower',()=>{
+test('supplied assaults refill outside recovery windows with bounded gaps under extreme firepower',()=>{
  for(const seed of [1,37,500]){
   const g=new Game({...freshSave(),army:20,power:20},seed);g.start();g.gates=[];g.obstacles=[];
+  // Exercise continuous-fire pacing with real pickups; scarce runs are covered in ammo.test.ts.
+  g.ammoSupply=new AmmoSupply(1);
   let empty=0,longest=0;
   for(let i=0;i<60*90;i++){
-   g.selectLane(g.enemies[0]?.lane??1);g.update(1/60);g.events=[];
+   const ammo=g.ammoPickups.find(p=>!p.taken&&p.distance-g.playerDistance>0&&p.distance-g.playerDistance<14);
+   g.selectLane(ammo&&g.ammo<=90?ammo.lane:g.enemies[0]?.lane??1);g.update(1/60);g.events=[];
    const visible=g.enemies.filter(e=>!e.dead&&e.distance-g.distance<90&&e.distance-g.distance>-4);
    empty=visible.length||g.skyRaiders.length||g.powerupBreather?0:empty+1/60;longest=Math.max(longest,empty);
    assert.ok(g.formations.size<=1);assert.ok(g.enemies.length<=181);

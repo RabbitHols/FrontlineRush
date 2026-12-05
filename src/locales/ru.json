@@ -1,6 +1,5 @@
 {
   "Lingua": "Язык",
-  "TRUPPE / 50": "БОЙЦЫ / 50",
   "ELIMINATI": "УБИЙСТВА",
   "CORSA ENDLESS": "БЕСКОНЕЧНЫЙ ЗАБЕГ",
   "ENDLESS": "БЕЗ КОНЦА",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "МОЩНЫЕ ВЫСТРЕЛЫ",
   "DANNO ×2": "УРОН ×2",
   "SERVONO {n} SOLDATI": "НУЖНО БОЙЦОВ: {n}",
-  "FINO A 50 SOLDATI": "ДО 50 БОЙЦОВ",
   "{n} s": "{n} с",
   "SOLDATI INSUFFICIENTI": "НЕДОСТАТОЧНО БОЙЦОВ",
   "Scegli il potenziamento": "Выбери усиление",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "АКТИВНО · {n} с",
   "TOCCA O PREMI SPAZIO": "НАЖМИ ИЛИ ПРОБЕЛ",
   "ELIMINA NEMICI · {n}%": "УНИЧТОЖАЙ ВРАГОВ · {n}%",
-  "DIFESA · {n}/1": "ЗАЩИТА · {n}/1",
+  "CUORI · {n}/3": "СЕРДЦА · {n}/3",
   "DIFESA COLPITA · {n}/1": "ПРОРЫВ ОБОРОНЫ · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "ПРИБЛИЖАЕТСЯ: {enemy} · {lane}",
   "ORDA": "ОРДА",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Блокирует {n} пуль",
   "+{n}% danno base": "+{n}% базового урона",
   "Supera le ondate.": "Выдержи волны.",
-  "Scegli il prossimo potenziamento.": "Выбери следующее улучшение."
+  "Scegli il prossimo potenziamento.": "Выбери следующее улучшение.",
+  "CARRO ARMATO": "ТАНК",
+  "MUNIZIONI": "ПАТРОНЫ",
+  "POCHE MUNIZIONI": "МАЛО ПАТРОНОВ",
+  "ARMA SCARICA": "НЕТ ПАТРОНОВ",
+  "Munizioni della squadra": "Боезапас отряда",
+  "Munizioni: {n} su {max}": "Патроны: {n} из {max}",
+  "+{n} MUNIZIONI": "+{n} ПАТРОНОВ",
+  "Arma scarica! Raccogli le casse di munizioni.": "Патроны кончились! Подбирайте ящики с боеприпасами."
 }

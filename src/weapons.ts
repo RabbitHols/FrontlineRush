@@ -9,6 +9,7 @@ export const WEAPONS={
 } as const;
 export type WeaponMode=keyof typeof WEAPONS;
 export const WEAPON_MODES=Object.keys(WEAPONS) as WeaponMode[];
-export type GateChoice={op:string;value:number;weapon?:WeaponMode};
+/** grow: the maximum a growing gate reaches when shot; charge counts hits toward the next +1. */
+export type GateChoice={op:string;value:number;weapon?:WeaponMode;grow?:number;charge?:number};
 /** Coins charged once on starting a run; never a permanent unlock. */
 export const RUN_WEAPON_COST:Record<WeaponMode,number>={piercing:60,heavy:80,rapid:35,shotgun:45,sniper:65,grenade:90};

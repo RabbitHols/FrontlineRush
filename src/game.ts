@@ -1,15 +1,19 @@
+import {AMMO_START,AMMO_CAPACITY,AMMO_REFILL,AMMO_INTERVAL,AMMO_LEAD,AMMO_LOW,AmmoSupply,ammoCost,type AmmoPickup} from './ammo';
+import {planVolley} from './volley';
 import {roundSpec,roundOffers,roundDelay,roundReward,type RoundOffer} from './rounds';
+import {RoundDirector,roundSlots,BREAKOUT_GAP,HORDE_COLUMNS,ENEMY_HORIZON,APPROACH_BOOST,HORDE_LEAD,type GroupSlot,type GroupSpec} from './round-director';
 import {OPENING,planClash,type Pattern,type Entry,type Bridge} from './encounter-sequence';
 import {weaponUnlocked,trialAvailable,TRIAL_SECONDS,parseTrials} from './career';
 import {skyRaidLoss,type SkyRaider,type SkyRaidReport} from './sky-raid';
 import {PROJECTILE_TRAVEL,rangedDamage} from './projectiles';
-import {forecastSpawn,type SpawnForecast,type SpawnContext} from './spawn-forecast';
+import {forecastSpawn,weaponDps,type SpawnForecast,type SpawnContext} from './spawn-forecast';
 import {budgetEncounter} from './encounter-budget';
 import {runReward} from './economy';
 import {WEAPONS,WEAPON_MODES,WEAPON_DURATION,RUN_WEAPON_COST,type WeaponMode,type GateChoice} from './weapons';
 import {TroopFormation,type Troop} from './troops';
 import {EnemyGrid} from './enemy-grid';
-import { ARMY_CAP,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,squadDps,coastConfig,shotCount,startingArmy } from './progression';
+import {INFANTRY_SEPARATION,fluidStep,blobSlots,ENEMY_SPACING,DENSE_SPACING,CROWD_HALF_WIDTH} from './crowd-fluid';
+import { VISIBLE_SQUAD,ARMY_CAP,SOLDIER_SCALE,LANE_X,type Lane,FIRE_INTERVAL,PLAYER_SPEED,MANEUVER_BACK,MANEUVER_FORWARD,MANEUVER_SPEED,bulletDamage,squadDps,coastConfig,shotCount,startingArmy } from './progression';
 import { Director,initialPerformance,clamp,type Performance,type WavePlan } from './director';
 export {upgradeCost} from './progression';
 export type Phase='ready'|'playing'|'paused'|'shopping'|'overrun'|'lost';
@@ -33,29 +37,49 @@ export function parseSave(raw:string|null):Save{
 export const applyGate=(count:number,op:string,value:number)=>clamp(op==='×'?count*value:op==='+'?count+value:count-value,1,ARMY_CAP);
 export type Encounter='swarm'|'giant'|'shooters';
 export type Gate={encounter?:Encounter;threatLane?:Lane;deployed?:boolean;id:number;distance:number;passed:boolean;lucky:boolean;left:GateChoice;right:GateChoice};
-export type Enemy={facing?:number;entry?:Entry;lane:Lane;id:number;x:number;distance:number;hp:number;maxHp:number;speed:number;charging:boolean;boss:boolean;dead:boolean;shooter:boolean;fireTimer:number;wave:number;slotX:number;slotZ:number;scale:number;radius:number;contactDamage:number};
-export type EnemyFormation={ambient?:boolean;releaseAt?:number;lane:Lane;wave:number;x:number;distance:number;speed:number;halfWidth:number;hp:number;unitHp:number;columns:number};
+export type Enemy={weight?:number;caged?:boolean;escaped?:boolean;facing?:number;entry?:Entry;lane:Lane;id:number;x:number;distance:number;hp:number;maxHp:number;speed:number;charging:boolean;boss:boolean;dead:boolean;shooter:boolean;fireTimer:number;wave:number;slotX:number;slotZ:number;scale:number;radius:number;contactDamage:number};
+export type EnemyFormation={approachGap?:number;caged?:boolean;spacing?:number;ambient?:boolean;releaseAt?:number;lane:Lane;wave:number;x:number;distance:number;speed:number;halfWidth:number;hp:number;unitHp:number;columns:number};
 export type Bullet={empowered?:boolean;id:number;x:number;distance:number;damage:number;dead:boolean;delay?:number;launched?:boolean;blastLimit?:number;explosionSound?:boolean;flight?:number;flightTime?:number;origin?:number;landing?:number;travelled?:number;range?:number;vx?:number;y?:number;scale?:number;troopId?:number;lane?:Lane;weapon?:WeaponMode;remainingHits?:number;hitIds?:number[];retention?:number};
 export type EnemyBullet=Bullet&{vx:number;vz:number;victimId?:number;targetX?:number;targetDistance?:number;startX?:number};
-export type GameEvent={type:'round-clear'|'guard'|'entry-land'|'crate-break'|'ability'|'breach'|'tutorial'|'airdrop'|'drop-land'|'drop-contact'|'muzzle'|'powerup'|'explosion'|'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;silent?:boolean;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;fallen?:{id:number;scale:number};victim?:{id:number;scale:number;blastX:number;blastDistance:number};troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
+export type GameEvent={type:'ammo'|'ammo-empty'|'pickup'|'barricade-hit'|'barricade-break'|'gate-grow'|'heart'|'rescue'|'round-clear'|'guard'|'entry-land'|'crate-break'|'ability'|'breach'|'tutorial'|'airdrop'|'drop-land'|'drop-contact'|'muzzle'|'powerup'|'explosion'|'shot'|'enemy-shot'|'gate'|'hit'|'kill'|'hurt'|'wave'|'pressure'|'obstacle'|'end';x:number;distance:number;silent?:boolean;text?:string;gain?:number;multiplier?:boolean;weapon?:WeaponMode;rejected?:boolean;fallen?:{id:number;scale:number};victim?:{id:number;scale:number;blastX:number;blastDistance:number};troops?:number;loss?:number;casualties?:Troop[];muzzles?:{x:number;y:number;distance:number}[]};
 export type ObstacleChoice={kind:'wall'|'bars'|'open';cost:number};
 export type Obstacle={id:number;distance:number;passed:boolean;brokenLane?:Lane;left:ObstacleChoice;right:ObstacleChoice};
-export type ShootPowerup={id:number;lane:Lane;distance:number;hp:number;maxHp:number;reward:'giant'|'troops'|'heavy'|'grenade';collected:boolean};
+export type ShootPowerup={id:number;lane:Lane;distance:number;hp:number;maxHp:number;reward:'giant'|'troops'|'heavy'|'grenade'|'tank';collected:boolean};
+/** One "+1" block of the recruit corridor: passing through it in its lane adds troops. */
+export type Pickup={id:number;lane:Lane;distance:number;value:number;taken:boolean};
+/** Shootable barricade holding a caged horde; it breaks open by itself at BREAKOUT_GAP. */
+export type Barricade={id:number;lane:Lane;distance:number;hp:number;maxHp:number;waves:number[]};
 export type Metrics={shots:number;hits:number;kills:number;seconds:number;distance:number;spawned:number;contacts:number;enemyShots:number;enemyHits:number;losses:number;nearKills:number;midKills:number;farKills:number;pressureShots:number;pressureHits:number};
+/** Each escaped group costs one heart; the last one starts the defeat sequence. */
+export const HEARTS=3;
+export const RESCUE_TROOPS=10;
+/** Bullet hits needed to raise a growing gate by one. */
+export const GROW_HITS=4;
+export const TANK_SECONDS=15;
+export const BARRICADE_DISPLAY=10;
 const metrics=():Metrics=>({shots:0,hits:0,kills:0,seconds:0,distance:0,spawned:0,contacts:0,enemyShots:0,enemyHits:0,losses:0,nearKills:0,midKills:0,farKills:0,pressureShots:0,pressureHits:0});
 export class Game{
   overrun:{age:number;rear:number;army:number;shotTimer:number;attackers:number[];targeted:Set<number>;fireAt:number|null}|undefined;
   rounds=false;round=0;roundCoins=0;roundPower=0;guard=0;shopOffers:RoundOffer[]=[];
   roundStarted=0;roundSpawned=0;roundIntensity=0;roundLastReward=0;
-  private roundNextAt=0;private roundLastSpawn=0;private roundKills=0;private roundLosses=0;private roundSupply=false;private roundBaseStrength=1;
+  roundDirector:RoundDirector|undefined;roundSlots:GroupSlot[]=[];private slotRound=0;private roundHoldUntil=0;rescueUsed=false;peakArmy=0;
+  groupTrack=new Map<number,{spawnedAt:number;eta:number;contacts:number;army:number;heart:boolean}>();
+  private roundNextAt=0;private roundLastSpawn=0;private roundKills=0;private roundLosses=0;private roundSupply=false;
   get damageMultiplier(){return 1+this.roundPower*.15;}
   get roundProgress(){return this.rounds?Math.min(1,this.roundSpawned/roundSpec(this.round).groups):0;}
-  defense=1;abilityCharge=0;abilityUntil=0;guided=false;trialMode:WeaponMode|undefined;
+  defense=HEARTS;abilityCharge=0;abilityUntil=0;guided=false;trialMode:WeaponMode|undefined;
   private tutorialStep=0;private nextTutorialWave=0;
   choreographed=false;bridges:Bridge[]=[];
   encounterHistory:{at:number;kind:Pattern;army:number;waves:number[];predictedLoss:number}[]=[];
   private encounterSerial=0;private openingStep=0;private nextEncounterAt=0;private highArmySeconds=0;private lastEncounterArmy=12;private supplyAt=0;private nextPreviewAt=0;
   private stagedGroups:{at:number;lane:Lane;count:number;gap:number;hp:number;speed:number;shooters:number;bridge?:Bridge;boss?:boolean}[]=[];
+  ammo=AMMO_START;ammoPickups:AmmoPickup[]=[];ammoSupply=new AmmoSupply(1);private ammoId=0;
+  pickups:Pickup[]=[];barricades:Barricade[]=[];tankUntil=0;private tankShot=0;private pickupId=0;
+  /** Fractional coins and charge from dense crowds, whose units weigh less than one enemy. */
+  private coinCarry=0;private chargeCarry=0;
+  get tankActive(){return this.elapsed<this.tankUntil;}
+  /** Units on screen follow the real count up to VISIBLE_SQUAD; replacements run in from behind. */
+  syncTroops(){this.troops.sync(Math.min(VISIBLE_SQUAD,this.soldiers));}
   get abilityActive(){return this.elapsed<this.abilityUntil;}
   get abilitySeconds(){return Math.max(0,Math.ceil(this.abilityUntil-this.elapsed));}
   get tutorialActive(){return this.guided&&this.elapsed<60;}
@@ -68,45 +92,56 @@ export class Game{
     return 'Scegli: rinforzi o arma. Guarda il prossimo nemico.';
   }
   activateAbility(){
-    if(this.phase!=='playing'||this.abilityCharge<100||this.abilityActive)return false;
+    if(this.phase!=='playing'||this.abilityCharge<100||this.abilityActive||this.ammo<=0)return false;
     this.abilityCharge=0;this.abilityUntil=this.elapsed+5;this.shotTimer=0;
     this.events.push({type:'ability',x:this.x,distance:this.playerDistance,text:'RAFFICA SPECIALE'});return true;
   }
   private breach(enemy:Enemy){
     if(this.phase!=='playing'||this.overrun)return;
-    this.defense=0;this.phase='overrun';this.bullets=[];this.enemyBullets=[];this.giantUntil=0;this.abilityUntil=0;
+    this.defense=Math.max(0,this.defense-1);
+    const track=this.groupTrack.get(enemy.wave);if(track)track.heart=true;
+    if(this.defense>0){
+      // The whole group runs past: one heart per group, never a chain of losses.
+      for(const e of this.enemies)if(!e.dead&&e.wave===enemy.wave){e.escaped=true;e.shooter=false;}
+      this.events.push({type:'heart',x:enemy.x,distance:enemy.distance,troops:this.defense});
+      if(this.rounds){this.roundIntensity=1;this.roundNextAt=Math.max(this.roundNextAt,this.elapsed+2.5);}
+      return;
+    }
+    this.phase='overrun';this.bullets=[];this.enemyBullets=[];this.giantUntil=0;this.abilityUntil=0;
     const attackers=this.enemies.filter(e=>!e.dead&&!e.entry&&e.wave===enemy.wave).sort((a,b)=>a.distance-b.distance).slice(0,10);
-    this.overrun={age:0,rear:this.playerDistance-Math.max(2,(Math.ceil(this.soldiers/5)-1)*.68)-2.4,army:this.soldiers,shotTimer:0,attackers:attackers.map(e=>e.id),targeted:new Set(),fireAt:null};
+    this.overrun={age:0,rear:this.playerDistance-Math.max(2,this.troops.depth)-2.4,army:this.troops.units.length,shotTimer:0,attackers:attackers.map(e=>e.id),targeted:new Set(),fireAt:null};
     this.events.push({type:'breach',x:enemy.x,distance:enemy.distance});
     this.endReason='La difesa del ponte è caduta. Intercetta i gruppi in entrambe le corsie.';
   }
   private updateOverrun(dt:number){
     const sequence=this.overrun!;sequence.age+=dt;
     // Freeze the road and active-play clock. Recruits finish joining the stranded squad.
-    if(sequence.fireAt===null||sequence.age<sequence.fireAt)this.troops.update(dt);
+    if(sequence.fireAt===null||sequence.age<sequence.fireAt)this.troops.update(dt,0,this.troops.center(this.x));
     const attackers=sequence.attackers.map(id=>this.enemies.find(e=>e.id===id)!).filter(Boolean);
     for(let i=0;i<attackers.length;i++){
       const e=attackers[i],destination=sequence.rear-Math.floor(i/5)*.7;
-      e.distance=Math.max(destination,e.distance-dt*11);
+      e.distance=Math.max(destination,e.distance-dt*18);
       if(e.distance<=destination+.05){
         const aim=Math.PI+Math.atan2(this.troops.center(this.x)-e.x,this.playerDistance-e.distance);
         e.facing=(e.facing??0)+(aim-(e.facing??0))*Math.min(1,dt*9);
-        sequence.fireAt??=sequence.age+.35;
+        sequence.fireAt??=sequence.age+.2;
       }
     }
     if(sequence.fireAt!==null&&sequence.age>=sequence.fireAt){
       sequence.shotTimer-=dt;
-      if(sequence.shotTimer<=0){
+      // Several shots may share a frame, so the volley length does not depend on frame rate.
+      while(sequence.shotTimer<=0){
         const victim=this.troops.units.filter(u=>!sequence.targeted.has(u.id)).sort((a,b)=>a.z-b.z)[0];
         const ready=attackers.filter((e,i)=>e.distance<=sequence.rear-Math.floor(i/5)*.7+.05&&(e.facing??0)>1.5);
         if(victim&&ready.length){
           const shooter=ready[sequence.targeted.size%ready.length];sequence.targeted.add(victim.id);
           const targetX=this.troops.center(this.x)+victim.x,targetDistance=this.playerDistance+victim.z;
-          const flightTime=.28+Math.min(.2,Math.abs(targetDistance-shooter.distance)/35);
+          const flightTime=.2+Math.min(.12,Math.abs(targetDistance-shooter.distance)/50);
           this.enemyBullets.push({id:this.id++,x:shooter.x,startX:shooter.x,distance:shooter.distance,origin:shooter.distance,targetX,targetDistance,victimId:victim.id,damage:1,dead:false,vx:(targetX-shooter.x)/flightTime,vz:(targetDistance-shooter.distance)/flightTime,flight:0,flightTime});
           this.events.push({type:'enemy-shot',x:shooter.x,distance:shooter.distance});
-          sequence.shotTimer=Math.max(.035,1.8/sequence.army);
-        }
+          // The whole defeat volley lasts under a second, whatever the squad size.
+          sequence.shotTimer+=Math.max(.015,.7/sequence.army);
+        }else{sequence.shotTimer=Math.max(sequence.shotTimer,0);break;}
       }
     }
     for(const bullet of this.enemyBullets){
@@ -114,7 +149,7 @@ export class Game{
       bullet.x=bullet.startX!+(bullet.targetX!-bullet.startX!)*t;bullet.distance=bullet.origin!+(bullet.targetDistance!-bullet.origin!)*t;
       if(t>=1){
         bullet.dead=true;const index=this.troops.units.findIndex(u=>u.id===bullet.victimId);
-        if(index>=0){const casualty={...this.troops.units.splice(index,1)[0]};this.soldiers--;this.stats.losses++;this.waveStats.losses++;
+        if(index>=0){const casualty={...this.troops.units.splice(index,1)[0]};this.soldiers=this.troops.units.length?this.soldiers-1:0;this.stats.losses++;this.waveStats.losses++;
           this.events.push({type:'hurt',x:this.troops.center(this.x)+casualty.x,distance:this.playerDistance+casualty.z,loss:1,troops:this.soldiers,casualties:[casualty]});}
       }
     }
@@ -150,22 +185,65 @@ export class Game{
     this.overrun=undefined;
     this.rounds=false;this.round=0;this.roundCoins=0;this.roundPower=0;this.guard=0;this.shopOffers=[];this.roundIntensity=0;this.roundLastReward=0;
     this.choreographed=false;this.bridges=[];this.stagedGroups=[];this.encounterHistory=[];this.encounterSerial=0;this.openingStep=0;this.nextEncounterAt=0;this.highArmySeconds=0;this.supplyAt=0;this.nextPreviewAt=0;
-    this.defense=1;this.abilityCharge=0;this.abilityUntil=0;this.guided=false;this.trialMode=undefined;this.tutorialStep=0;this.nextTutorialWave=0;
+    this.defense=HEARTS;this.roundDirector=undefined;this.roundSlots=[];this.slotRound=0;this.roundHoldUntil=0;this.rescueUsed=false;this.peakArmy=0;this.groupTrack.clear();this.abilityCharge=0;this.abilityUntil=0;this.guided=false;this.trialMode=undefined;this.tutorialStep=0;this.nextTutorialWave=0;
     this.skyRaiders=[];this.skyRaids=[];this.nextSkyRaidAt=45;this.skyRecoveryUntil=0;
+    this.ammo=AMMO_START;this.ammoPickups=[];this.ammoId=0;this.ammoSupply=new AmmoSupply((this.seed??Math.floor(Math.random()*1e9))^0x51a7);
+    this.pickups=[];this.barricades=[];this.tankUntil=0;this.tankShot=0;this.pickupId=0;this.coinCarry=0;this.chargeCarry=0;
     this.phase='ready';this.runWeapon=undefined;this.weapon=undefined;this.weaponUntil=0;this.distance=0;this.x=LANE_X;this.targetX=LANE_X;this.offset=0;this.targetOffset=0;this.soldiers=startingArmy(this.save.army);this.kills=0;this.earned=0;this.elapsed=0;this.shotTimer=0;this.id=0;this.wave=0;this.runCoins=0;this.newRecord=false;
     this.spawnForecasts=[];this.powerups=[];this.giantUntil=0;this.giantShot=0;this.nextGiantAt=180;this.nextPowerup=26;this.powerupId=0;
     this.obstacles=[];this.nextObstacle=24;this.obstacleId=0;this.endReason='';
-    this.troops.reset(this.soldiers);this.formations.clear();this.recoveryUntil=0;this.emptyFieldTime=0;
+    this.troops.reset(Math.min(VISIBLE_SQUAD,this.soldiers));this.formations.clear();this.recoveryUntil=0;this.emptyFieldTime=0;
     this.bullets=[];this.enemyBullets=[];this.enemies=[];this.gates=[];this.events=[];this.stats=metrics();this.waveStats=metrics();this.plans=[];this.waveResults=[];this.recordedWave=0;this.gateId=0;this.lastGateDistance=0;
     this.director=new Director(this.seed??((this.save.runs+1)*7919+Math.floor(Math.random()*1e8)),this.save.performance,this.save.lossStreak);
     this.nextGate=8;this.addGate();this.addPowerup();this.spawnWave(true);this.nextSkyRaidAt=38+this.director.random()*18;this.events=[];
   }
+  private spendAmmo(cost:number){
+    if(this.ammo<=0)return false;
+    this.ammo=Math.max(0,this.ammo-cost);
+    if(!this.ammo)this.events.push({type:'ammo-empty',x:this.x,distance:this.playerDistance});
+    return true;
+  }
+  private updateAmmoSupply(){
+    const supply=this.ammoSupply;
+    const period=this.rounds?this.round:1+Math.floor(this.elapsed/30),changed=period!==supply.period;
+    supply.begin(period,this.elapsed);
+    if(supply.dry||this.elapsed<supply.nextAt)return;
+    // Supplies are optional pickups, never an objective that delays the end of a round.
+    if(this.rounds&&this.roundSpawned>=roundSpec(this.round).groups&&!this.enemies.some(e=>!e.dead))return;
+    const preferred:Lane=changed||this.ammo<=AMMO_LOW?this.lane:supply.random()<.5?-1:1;
+    const lead=changed?16:AMMO_LEAD;
+    const blocked=(lane:Lane,distance:number)=>
+      this.obstacles.some(o=>!o.passed&&(lane<0?o.left:o.right).kind==='wall'&&Math.abs(o.distance-distance)<6)
+      ||this.barricades.some(b=>b.lane===lane&&Math.abs(b.distance-distance)<4)
+      ||this.powerups.some(p=>!p.collected&&p.lane===lane&&Math.abs(p.distance-distance)<3)
+      ||this.pickups.some(p=>!p.taken&&p.lane===lane&&Math.abs(p.distance-distance)<1.8)
+      ||this.gates.some(g=>!g.passed&&Math.abs(g.distance-distance)<3)
+      ||this.enemies.some(e=>!e.dead&&e.lane===lane&&Math.abs(e.distance-distance)<2);
+    for(const offset of [0,4,-4,8])for(const lane of [preferred,-preferred as Lane]){
+      const distance=this.playerDistance+lead+offset;
+      if(blocked(lane,distance))continue;
+      this.ammoPickups.push({id:this.ammoId++,lane,distance,amount:AMMO_REFILL,taken:false});
+      supply.nextAt=this.elapsed+AMMO_INTERVAL+(supply.random()-.5);return;
+    }
+    supply.nextAt=this.elapsed+1;
+  }
+  private collectAmmo(){
+    for(const crate of this.ammoPickups)if(!crate.taken&&this.playerDistance>=crate.distance){
+      crate.taken=true;
+      if(Math.abs(this.x-crate.lane*LANE_X)>1.25)continue;
+      const before=this.ammo;this.ammo=Math.min(AMMO_CAPACITY,this.ammo+crate.amount);
+      if(this.ammo>before){this.shotTimer=Math.min(this.shotTimer,0);this.events.push({type:'ammo',x:crate.lane*LANE_X,distance:crate.distance,gain:this.ammo-before});}
+    }
+    this.ammoPickups=this.ammoPickups.filter(p=>!p.taken||this.playerDistance-p.distance<5);
+  }
   private killEnemy(enemy:Enemy,blast?:Bullet){
     if(enemy.dead)return;
-    enemy.dead=true;if(!this.abilityActive)this.abilityCharge=Math.min(100,this.abilityCharge+(enemy.boss?25:1));this.kills++;this.stats.kills++;this.waveStats.kills++;
+    enemy.dead=true;const weight=enemy.weight??1;
+    if(!this.abilityActive){this.chargeCarry+=enemy.boss?25:weight;const whole=Math.floor(this.chargeCarry+1e-9);this.chargeCarry-=whole;this.abilityCharge=Math.min(100,this.abilityCharge+whole);}
+    this.kills++;this.stats.kills++;this.waveStats.kills++;
     const gap=Math.max(0,enemy.distance-this.playerDistance);this.stats.distance+=gap;this.waveStats.distance+=gap;
     const band=gap<10?'nearKills':gap<22?'midKills':'farKills';this.stats[band]++;this.waveStats[band]++;
-    this.runCoins+=enemy.boss?5:1;
+    this.coinCarry+=enemy.boss?5:weight;const coins=Math.floor(this.coinCarry+1e-9);this.coinCarry-=coins;this.runCoins+=coins;
     this.events.push({type:'kill',x:enemy.x,distance:enemy.distance,fallen:{id:enemy.id,scale:enemy.scale},victim:blast?{id:enemy.id,scale:enemy.scale,blastX:blast.x,blastDistance:blast.distance}:undefined});
   }
   private damageFormation(target:Enemy,damage:number,blast?:Bullet,weapon?:WeaponMode){
@@ -182,36 +260,46 @@ export class Game{
     for(let i=0;i<losses;i++)this.killEnemy(members[i],blast);
   }
   private reformEnemies(dt:number){
-    const blend=1-Math.exp(-10*dt);
     for(const group of this.formations.values()){
-      if(this.elapsed<(group.releaseAt??0))continue;
-      const members=this.enemies.filter(e=>!e.dead&&!e.boss&&e.wave===group.wave).sort((a,b)=>a.id-b.id);
-      if(!members.length||members[0].boss)continue;
-      const available=[...members];
-      // Fill complete horizontal ranks first, retaining columns wherever possible.
-      // A vacancy recruits the nearest soldier behind it, not a sideways shuffle of every row.
-      for(let index=0;index<members.length;index++){
-        const row=Math.floor(index/group.columns),inRow=Math.min(group.columns,members.length-row*group.columns);
-        const x=((index%group.columns)-(inRow-1)/2)*.68,z=row*.75;
-        let best=0,bestCost=Infinity;
-        for(let i=0;i<available.length;i++){
-          const e=available[i],cost=Math.abs(e.slotX-x)*4+Math.abs(e.slotZ-z);
-          if(cost<bestCost){bestCost=cost;best=i;}
-        }
-        const enemy=available.splice(best,1)[0];
-        enemy.slotX+=clamp((x-enemy.slotX)*blend,-dt*4,dt*4);
-        const horizontalSettled=Math.abs(x-enemy.slotX)<.18;
-        if(horizontalSettled)enemy.slotZ+=clamp((z-enemy.slotZ)*blend,-dt*5,dt*5);
+      // A caged horde still jostles behind its barricade; overpass entries wait for landing.
+      if(!group.caged&&this.elapsed<(group.releaseAt??0))continue;
+      const members=this.enemies.filter(e=>!e.dead&&!e.boss&&e.wave===group.wave);
+      if(!members.length)continue;
+      // Every crowd is a drop of liquid (crowd-fluid.ts): survivors keep their order front to back,
+      // flow forward into the gaps left by the fallen and push each other softly, on the ground.
+      const spacing=group.spacing??ENEMY_SPACING,rowStep=spacing*.87,sway=Math.sin(this.elapsed*2.1+group.wave)*.12;
+      members.sort((a,b)=>Math.round(a.slotZ/rowStep)-Math.round(b.slotZ/rowStep)||a.slotX-b.slotX);
+      const slots=blobSlots(members.length,spacing,CROWD_HALF_WIDTH);
+      const bodies=members.map((enemy,index)=>{
+        const target=slots[index],wave=Math.sin(this.elapsed*3+target.z*.8)*.06;
+        return {id:enemy.id,x:enemy.slotX,z:enemy.slotZ,tx:target.x+sway+wave,tz:target.z,enemy};
+      });
+      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:5,halfWidth:CROWD_HALF_WIDTH+.1,iterations:6});
+      for(const b of bodies){b.enemy.slotX=b.x;b.enemy.slotZ=b.z;}
+    }
+  }
+  /** Separate formations that catch one another: per-wave contacts alone cannot do this. */
+  private separateEnemyGroups(dt:number){
+    for(const lane of [-1,1] as const){
+      const units=this.enemies.filter(e=>!e.dead&&!e.boss&&!e.entry&&!e.escaped&&e.lane===lane);
+      if(new Set(units.map(e=>e.wave)).size<2)continue;
+      const bodies=units.map(enemy=>({id:enemy.id,x:enemy.x-lane*LANE_X,z:enemy.distance,tx:0,tz:0,enemy}));
+      fluidStep(bodies,dt,{radius:INFANTRY_SEPARATION,stiffness:1,follow:0,halfWidth:CROWD_HALF_WIDTH+.1,iterations:12});
+      for(const b of bodies){
+        const e=b.enemy,group=this.formations.get(e.wave);
+        e.x=b.x+lane*LANE_X;e.distance=b.z;
+        if(group){e.slotX=e.x-group.x;e.slotZ=e.distance-group.distance;}
       }
     }
   }
   private explode(bullet:Bullet){
     bullet.dead=true;this.events.push({type:'explosion',x:bullet.x,distance:bullet.distance,silent:bullet.explosionSound===false});
-    for(const target of this.powerups)if(!target.collected&&target.hp>0&&target.lane===bullet.lane&&Math.abs(target.distance-bullet.distance)<3)this.hitPowerup(target,rangedDamage(bullet.damage,Math.max(0,bullet.distance-(bullet.origin??bullet.distance)),bullet.range));
+    for(const target of this.powerups)if(!target.collected&&target.hp>0&&target.lane===bullet.lane&&Math.abs(target.distance-bullet.distance)<3)this.hitPowerup(target,bullet.empowered?10:6);
     const impactDamage=rangedDamage(bullet.damage,Math.max(0,bullet.distance-(bullet.origin??bullet.distance)),bullet.range);
+    for(const barricade of [...this.barricades])if(barricade.lane===bullet.lane&&Math.abs(barricade.distance-bullet.distance)<3)this.hitBarricade(barricade,impactDamage,bullet.x);
     let hit=false;const damageByGroup=new Map<number,{target:Enemy;damage:number}>();
     for(const enemy of this.enemies){
-      if(enemy.dead||enemy.entry||enemy.lane!==bullet.lane)continue;
+      if(enemy.dead||enemy.entry||enemy.escaped||enemy.caged||enemy.lane!==bullet.lane)continue;
       const distance=Math.hypot(enemy.x-bullet.x,enemy.distance-bullet.distance);
       if(distance>(bullet.empowered?4.5:3)+enemy.radius)continue;
       // Walls shield targets from explosions as well as direct projectiles.
@@ -242,23 +330,56 @@ export class Game{
     this.nextGate+=70;
   }
   private addObstacle(){}
-  private addPowerup(reward?:ShootPowerup['reward'],lane:Lane=this.lane,distance=this.nextPowerup){
+  private addPowerup(reward?:ShootPowerup['reward'],lane:Lane=this.lane,distance=this.nextPowerup,hp=50){
     const id=this.powerupId++;
-    this.powerups.push({id,lane,distance,hp:50,maxHp:50,reward:reward??(id%2?'heavy':'troops'),collected:false});
+    this.powerups.push({id,lane,distance,hp,maxHp:hp,reward:reward??(id%2?'heavy':'troops'),collected:false});
     if(!reward)this.nextPowerup+=60;
   }
-  private hitPowerup(target:ShootPowerup,damage:number){
+  private hitPowerup(target:ShootPowerup,hits:number){
     if(target.collected||target.hp<=0)return;
-    target.hp=Math.max(0,target.hp-Math.max(1,Math.ceil(damage*4)));
+    // The painted number counts hits: one per bullet, more for an explosion.
+    target.hp=Math.max(0,target.hp-Math.max(1,Math.round(hits)));
     if(target.hp===0){this.events.push({type:'crate-break',x:target.lane*LANE_X,distance:target.distance});this.collectPowerup(target);}
+  }
+  private hitBarricade(barricade:Barricade,damage:number,x:number){
+    if(!this.barricades.includes(barricade))return;
+    barricade.hp=Math.max(0,barricade.hp-damage);
+    this.events.push({type:'barricade-hit',x,distance:barricade.distance});
+    if(barricade.hp<=0)this.releaseHorde(barricade,true);
+  }
+  /** Shot down: the horde charges from far away. Broken out: it is already close. */
+  private releaseHorde(barricade:Barricade,shot:boolean){
+    this.barricades=this.barricades.filter(b=>b!==barricade);
+    for(const wave of barricade.waves){
+      const group=this.formations.get(wave);if(group){group.caged=undefined;group.releaseAt=this.elapsed;}
+      for(const e of this.enemies)if(e.wave===wave&&!e.dead){e.caged=undefined;if(e.shooter)e.fireTimer=.6+(e.id%5)*.3;}
+    }
+    if(shot){this.coinCarry+=3;}
+    this.events.push({type:'barricade-break',x:barricade.lane*LANE_X,distance:barricade.distance,text:shot?'shot':'breakout'});
+  }
+  /** Horde finale: barricade and caged waves in one lane, "+1" corridor and a reward crate in the other. */
+  private placeHorde(spec:GroupSpec,waves:number[],lead=0){
+    const segment=spec.segment!,lane=spec.lane,other=(-lane) as Lane,base=this.playerDistance+lead;
+    this.barricades.push({id:this.id++,lane,distance:base+segment.barrierGap,hp:segment.barrierHp,maxHp:segment.barrierHp,waves});
+    const {from,to,step,value}=segment.corridor;
+    for(let gap=from;gap<=to+1e-6;gap+=step)this.pickups.push({id:this.pickupId++,lane:other,distance:base+gap,value,taken:false});
+    if(segment.container)this.addPowerup(segment.container.reward,other,base+segment.container.gap,segment.container.hp);
+  }
+  /** Shots into a growing gate raise its value, at the cost of not shooting the enemies behind it. */
+  private growGate(gate:Gate,lane:Lane,x:number){
+    const choice=lane<0?gate.left:gate.right;if(!choice.grow)return;
+    choice.charge=(choice.charge??0)+1;
+    if(choice.charge>=GROW_HITS){choice.charge=0;choice.value=Math.min(choice.grow,choice.value+1);}
+    this.events.push({type:'gate-grow',x,distance:gate.distance});
   }
   private collectPowerup(target:ShootPowerup){
     if(target.collected||target.hp>0)return;
     target.collected=true;
     if(target.reward==='giant'){this.giantUntil=this.elapsed+20;this.giantShot=0;this.nextGiantAt=Math.max(this.nextGiantAt,this.elapsed+180);}
+    else if(target.reward==='tank'){this.tankUntil=this.elapsed+TANK_SECONDS;this.tankShot=0;}
     else if(target.reward==='heavy'||target.reward==='grenade'){this.weapon=target.reward;this.weaponUntil=this.elapsed+(target.reward==='grenade'?24:8);}
-    else{this.soldiers=Math.min(ARMY_CAP,this.soldiers+5);this.troops.sync(this.soldiers);}
-    this.events.push({type:'powerup',x:target.lane*LANE_X,distance:target.distance,text:target.reward==='giant'?'GIGANTE ALLEATO · 20 s':target.reward==='heavy'?'COLPI PESANTI':target.reward==='grenade'?'LANCIABOMBE':'RINFORZI +5'});
+    else{this.soldiers=Math.min(ARMY_CAP,this.soldiers+5);this.syncTroops();}
+    this.events.push({type:'powerup',x:target.lane*LANE_X,distance:target.distance,text:target.reward==='tank'?'CARRO ARMATO':target.reward==='giant'?'GIGANTE ALLEATO · 20 s':target.reward==='heavy'?'COLPI PESANTI':target.reward==='grenade'?'LANCIABOMBE':'RINFORZI +5'});
   }
   private trySkyRaid(){
     if(this.tutorialActive||this.skyRaiders.length||this.elapsed<this.nextSkyRaidAt||this.elapsed<this.skyRecoveryUntil||this.soldiers<20||this.powerupBreather)return false;
@@ -269,7 +390,7 @@ export class Game{
     this.skyRaids.push({startedAt:this.elapsed,startArmy:this.soldiers,plannedLoss:count,actualLoss:0});if(this.skyRaids.length>16)this.skyRaids.shift();
     this.skyRaiders=Array.from({length:count},(_,i)=>{
       const row=Math.floor(i/5),columns=Math.min(5,count-row*5),slotX=((i%5)-(columns-1)/2)*.55;
-      return {id:this.id++,x:center+slotX,distance:this.playerDistance+PLAYER_SPEED*1.6+7+row*.65,slotX,gap:7+row*.65,y:12,age:0,delay:i/Math.max(1,count-1)*.5,landed:false,dead:false,scale:.8,lane,hp:1,maxHp:1,warning:1.6};
+      return {id:this.id++,x:center+slotX,distance:this.playerDistance+PLAYER_SPEED*1.6+7+row*.65,slotX,gap:7+row*.65,y:12,age:0,delay:i/Math.max(1,count-1)*.5,landed:false,dead:false,scale:SOLDIER_SCALE,lane,hp:1,maxHp:1,warning:1.6};
     });
     this.events.push({type:'airdrop',x:center,distance:this.playerDistance+7,text:lane===-1?'INCURSIONE A SINISTRA · CAMBIA CORSIA':'INCURSIONE A DESTRA · CAMBIA CORSIA'});
     return true;
@@ -313,7 +434,7 @@ export class Game{
       progress:this.director.pacing(this.elapsed).progress,accuracy:this.director.performance.accuracy,
       recentLosses:recent.reduce((sum,w)=>sum+w.losses,0)/Math.max(1,recent.length),gates:this.gates,powerups:[...this.powerups,pending]};
   }
-  private spawnWave(opening=false,tutorial?:{count:number;gap:number;lane:Lane;hp:number;speed?:number;shooters?:number;boss?:boolean}){
+  private spawnWave(opening=false,tutorial?:{count:number;gap:number;lane:Lane;hp:number;speed?:number;shooters?:number;boss?:boolean;weight?:number;dense?:boolean;caged?:boolean}){
     this.observeWave();const plan=this.director.plan(++this.wave,this.soldiers,this.save.power,this.elapsed,this.lane);
     if(opening){plan.count=clamp(this.soldiers*3,30,120);plan.shooters=1;plan.hp=.55;plan.gap=23;}
     const gate=!opening&&!tutorial?this.gates.find(g=>g.encounter&&!g.deployed&&g.distance-this.playerDistance<40&&g.distance>this.playerDistance-25):undefined;
@@ -333,17 +454,19 @@ export class Game{
     this.plans.push(plan);if(this.plans.length>32)this.plans.shift();this.waveStats=metrics();
     const obstacle=this.obstacles.find(o=>!o.passed&&o.distance<this.playerDistance+plan.gap+6);
     if(obstacle?.left.kind==='wall')plan.lane=1;else if(obstacle?.right.kind==='wall')plan.lane=-1;
-    const columns=plan.kind==='giant'?1:Math.min(plan.count,5);
-    const spacing=.68;
-    const rowSpacing=.75;
-    const halfWidth=plan.kind==='giant'?1.5:(columns-1)*spacing/2;
+    // Every crowd is a rounded drop (crowd-fluid.ts blobSlots); dense ones pack closer, same size.
+    const dense=!!tutorial?.dense&&plan.kind!=='giant',caged=!!tutorial?.caged;
+    const columns=plan.kind==='giant'?1:Math.min(plan.count,dense?HORDE_COLUMNS:5);
+    const spacing=dense?DENSE_SPACING:ENEMY_SPACING;
+    const slots=plan.kind==='giant'?undefined:blobSlots(plan.count,spacing,CROWD_HALF_WIDTH);
+    const halfWidth=slots?Math.max(...slots.map(p=>Math.abs(p.x))):1.5;
     const center=plan.lane*LANE_X;
-    this.formations.set(this.wave,{lane:plan.lane,wave:this.wave,x:center,distance:this.playerDistance+plan.gap,speed:plan.speed,halfWidth,hp:plan.hp*plan.count,unitHp:plan.hp,columns});
+    this.formations.set(this.wave,{lane:plan.lane,wave:this.wave,x:center,distance:this.playerDistance+plan.gap,speed:plan.speed,halfWidth,hp:plan.hp*plan.count,unitHp:plan.hp,columns,spacing,caged:caged||undefined,releaseAt:caged?Infinity:undefined});
     for(let i=0;i<plan.count;i++){
-      const shooter=i>=plan.count-plan.shooters,row=Math.floor(i/columns),inRow=Math.min(columns,plan.count-row*columns);
-      const slotX=((i%columns)-(inRow-1)/2)*spacing,slotZ=row*rowSpacing;
-      const scale=plan.kind==='giant'?plan.scale:.8;
-      this.enemies.push({lane:plan.lane,id:this.id++,x:center+slotX,distance:this.playerDistance+plan.gap+slotZ,hp:plan.hp,maxHp:plan.hp,speed:plan.speed,charging:true,boss:plan.kind==='giant',dead:false,shooter,fireTimer:.8+(i%5)*.37,wave:this.wave,slotX,slotZ,scale,radius:plan.kind==='giant'?1.5:Math.max(.12,scale*.65),contactDamage:plan.contactDamage});
+      const shooter=i>=plan.count-plan.shooters;
+      const slotX=slots?slots[i].x:0,slotZ=slots?slots[i].z:0;
+      const scale=plan.kind==='giant'?plan.scale:SOLDIER_SCALE;
+      this.enemies.push({lane:plan.lane,id:this.id++,x:center+slotX,distance:this.playerDistance+plan.gap+slotZ,hp:plan.hp,maxHp:plan.hp,speed:plan.speed,charging:true,boss:plan.kind==='giant',dead:false,shooter,fireTimer:.8+(i%5)*.37,wave:this.wave,slotX,slotZ,scale,radius:plan.kind==='giant'?1.5:Math.max(.12,scale*.65),contactDamage:plan.contactDamage,weight:tutorial?.weight,caged:caged||undefined});
     }
     if(mixed){this.enemies.push({id:this.id++,lane:plan.lane,x:center,distance:this.playerDistance+plan.gap-3,hp:escortHp,maxHp:escortHp,speed:plan.speed,charging:true,boss:true,dead:false,shooter:false,fireTimer:0,wave:this.wave,slotX:0,slotZ:-3,scale:2.1,radius:1.3,contactDamage:1});}
     this.stats.spawned+=plan.count+(mixed?1:0);this.waveStats.spawned=plan.count+(mixed?1:0);
@@ -385,7 +508,7 @@ export class Game{
     this.save.lossStreak=this.elapsed<40?Math.min(4,this.save.lossStreak+1):0;this.save.performance={...this.director.performance};
     this.events.push({type:'end',x:0,distance:this.playerDistance});
   }
-  private loss(amount:number,x:number,bypassPacing=false){const reserve=!bypassPacing&&this.tutorialActive?3:0;const damage=Math.min(Math.max(0,this.soldiers-reserve),amount);if(damage<=0)return;const casualties=this.troops.remove(damage,x-this.troops.center(this.x));this.soldiers-=damage;this.stats.losses+=damage;this.waveStats.losses+=damage;this.events.push({type:'hurt',x,distance:this.playerDistance,text:`−${damage}`,loss:damage,troops:this.soldiers,casualties});}
+  private loss(amount:number,x:number,bypassPacing=false){const reserve=!bypassPacing&&this.tutorialActive?3:0;const damage=Math.min(Math.max(0,this.soldiers-reserve),amount);if(damage<=0)return;const casualties=this.troops.remove(Math.min(damage,this.troops.units.length),x-this.troops.center(this.x));this.soldiers-=damage;this.syncTroops();this.stats.losses+=damage;this.waveStats.losses+=damage;this.events.push({type:'hurt',x,distance:this.playerDistance,text:`−${damage}`,loss:damage,troops:this.soldiers,casualties});}
   private enemyFire(enemy:Enemy){
     // Aim once, with enough travel time to change lanes. Never steer a shot after launch.
     const speed=14,gap=Math.max(1,enemy.distance-.5-this.playerDistance-.65),flight=gap/(speed+PLAYER_SPEED);
@@ -393,21 +516,26 @@ export class Game{
     this.stats.enemyShots++;this.waveStats.enemyShots++;this.events.push({type:'enemy-shot',x:enemy.x,distance:enemy.distance});
   }
   private beginRounds(){
-    this.rounds=true;this.guided=false;this.choreographed=false;this.enemies=[];this.formations.clear();this.gates=[];this.powerups=[];this.bullets=[];this.enemyBullets=[];this.events=[];this.wave=0;this.plans=[];this.recordedWave=0;this.stats=metrics();this.waveStats=metrics();
+    this.rounds=true;this.guided=false;this.choreographed=false;this.pickups=[];this.barricades=[];this.enemies=[];this.formations.clear();this.gates=[];this.powerups=[];this.bullets=[];this.enemyBullets=[];this.events=[];this.wave=0;this.plans=[];this.recordedWave=0;this.stats=metrics();this.waveStats=metrics();
     this.nextSkyRaidAt=Infinity;this.nextPowerup=Infinity;this.nextGate=Infinity;
-    // Account for permanent starting upgrades once; purchases in the run retain their advantage.
-    this.roundBaseStrength=squadDps(this.save.power,this.soldiers)/squadDps(0,12);
+    // Health budgets use permanent upgrades only; purchases in the run retain their advantage.
+    this.roundDirector=new RoundDirector(()=>this.director.random(),this.save.lossStreak);
     this.beginRound();
+    // Opening hook: a ×3 portal on the current lane after 3 s, then a crowd to mow down.
+    const boost:GateChoice={op:'×',value:3},small:GateChoice={op:'+',value:6};
+    this.gates.push({id:this.gateId++,distance:this.playerDistance+PLAYER_SPEED*3,passed:false,lucky:true,left:this.lane<0?boost:small,right:this.lane<0?small:boost});
+    this.roundNextAt=this.roundHoldUntil=this.elapsed+3.1;
   }
   private beginRound(){
     this.round++;this.roundStarted=this.elapsed;this.roundSpawned=0;this.roundNextAt=this.elapsed;this.roundLastSpawn=this.elapsed;this.roundSupply=false;this.roundKills=this.kills;this.roundLosses=this.stats.losses;this.roundIntensity=0;this.shopOffers=[];this.phase='playing';this.shotTimer=0;
+    this.roundSlots=roundSlots(this.round,roundSpec(this.round).groups,()=>this.director.random());this.slotRound=this.round;
   }
   buyRoundOffer(id:RoundOffer['id']){
     if(this.phase!=='shopping')return false;
     const offer=this.shopOffers.find(o=>o.id===id);
     if(!offer||this.roundCoins<offer.price)return false;
     this.roundCoins-=offer.price;
-    if(id==='recruits'){this.soldiers=Math.min(ARMY_CAP,this.soldiers+offer.amount);this.troops.sync(this.soldiers);}
+    if(id==='recruits'){this.soldiers=Math.min(ARMY_CAP,this.soldiers+offer.amount);this.syncTroops();}
     if(id==='power')this.roundPower++;
     if(id==='guard')this.guard+=offer.amount;
     if(id==='weapon'){this.runWeapon=offer.weapon;this.weapon=undefined;this.weaponUntil=0;}
@@ -416,9 +544,9 @@ export class Game{
   skipRoundShop(){if(this.phase!=='shopping')return false;this.beginRound();return true;}
   private completeRound(){
     if(this.roundSpawned<roundSpec(this.round).groups||this.enemies.some(e=>!e.dead)||this.enemyBullets.some(b=>!b.dead))return;
-    if(this.gates.some(g=>!g.passed)||this.powerups.some(p=>!p.collected))return;
+    if(this.gates.some(g=>!g.passed)||this.powerups.some(p=>!p.collected)||this.pickups.some(p=>!p.taken)||this.barricades.length)return;
     this.roundLastReward=roundReward(this.round,this.kills-this.roundKills);this.roundCoins+=this.roundLastReward;
-    this.shopOffers=roundOffers(this.round,this.soldiers,this.runWeapon);this.phase='shopping';this.bullets=[];this.bridges=[];this.giantUntil=0;
+    this.shopOffers=roundOffers(this.round,this.soldiers,this.runWeapon);this.phase='shopping';this.ammoPickups=[];this.bullets=[];this.bridges=[];this.giantUntil=0;this.tankUntil=0;this.pickups=[];
     if(!this.save.tutorialComplete){this.save.tutorialComplete=true;this.events.push({type:'tutorial',x:this.x,distance:this.playerDistance});}
     this.events.push({type:'round-clear',x:this.x,distance:this.playerDistance});
   }
@@ -431,30 +559,40 @@ export class Game{
     // Mid-round reinforcement is a visible lane decision, not a second weapon shop.
     if(!this.roundSupply&&this.roundSpawned>=Math.ceil(spec.groups/2)){
       this.roundSupply=true;
-      if(this.soldiers<44)this.gates.push({id:this.gateId++,distance:this.playerDistance+22,passed:false,lucky:false,left:{op:'+',value:4},right:{op:'+',value:2}});
+      // One side is a safe +6, the other starts low and grows with every few bullets it absorbs.
+      if(this.soldiers<ARMY_CAP-6){const growing:GateChoice={op:'+',value:1,grow:99},safe:GateChoice={op:'+',value:10},side=this.director.random()<.5;
+        this.gates.push({id:this.gateId++,distance:this.playerDistance+26,passed:false,lucky:false,left:side?growing:safe,right:side?safe:growing});}
       if(this.round%3===0)this.addPowerup(this.elapsed>=this.nextGiantAt?'giant':'troops',this.lane,this.playerDistance+24);
       if(this.powerups.some(p=>p.reward==='giant'))this.nextGiantAt=this.elapsed+180;
     }
-    if(this.roundSpawned>=spec.groups)return;
+    if(this.roundSpawned>=spec.groups||this.elapsed<this.roundHoldUntil)return;
     const near=live.some(e=>!e.entry&&e.distance-this.playerDistance<18);
     const empty=!live.length;
     // Clear victories shorten the wait. Under pressure, finish the engagement first.
     if(empty)this.roundNextAt=Math.min(this.roundNextAt,this.roundLastSpawn+roundDelay(this.roundIntensity,false,true));
-    if(this.elapsed<this.roundNextAt)return;
+    if(this.slotRound!==this.round){this.roundSlots=roundSlots(this.round,spec.groups,()=>this.director.random());this.slotRound=this.round;}
+    // The static finale is placed HORDE_LEAD further out, and that much earlier.
+    const finaleNext=this.roundSlots[this.roundSpawned]?.kind==='horde';
+    if(this.elapsed<this.roundNextAt-(finaleNext?HORDE_LEAD/PLAYER_SPEED:0))return;
     if(near){this.roundNextAt=this.elapsed+1;return;}
-    const batch=this.roundSpawned++,peak=batch>=spec.groups-2;
-    const lane:Lane=batch===0?this.lane:batch%2===0?1:-1;
-    const overpass=this.round>=3&&batch===spec.groups-2;
-    const boss=spec.boss&&batch===spec.groups-1;
-    // Faster clears bring the next formation closer, with at least ~3s to react.
-    const gap=overpass?42:live.length?48:this.roundIntensity>.6?34:27;
-    this.spawnWave(false,{lane,count:boss?1:Math.round(spec.count*(peak?1.25:1)),gap,hp:this.roundBaseStrength*spec.hp*(boss?25:1),speed:boss?1.8:spec.speed,shooters:boss?0:spec.shooters,boss});
-    if(boss)this.spawnWave(false,{lane,count:Math.min(20,Math.ceil(spec.count*.5)),gap:gap+7,hp:this.roundBaseStrength*spec.hp,speed:1.8,shooters:1});
-    if(overpass&&!boss){
-      const group=this.formations.get(this.wave)!;const bridge:Bridge={id:this.id++,distance:group.distance,lane,until:this.elapsed+16};this.bridges.push(bridge);
-      const members=this.enemies.filter(e=>e.wave===this.wave),rows=Math.ceil(members.length/5);group.releaseAt=this.elapsed+4.4+(rows-1)*.075;
-      members.forEach((e,i)=>{e.entry={bridgeId:bridge.id,starts:this.elapsed,lands:this.elapsed+4.4+Math.floor(i/5)*.075,from:lane<0?-13:13,distance:e.distance};});
+    const batch=this.roundSpawned++,slot=this.roundSlots[batch]??{kind:'line',tension:1};
+    const director=this.roundDirector??=new RoundDirector(()=>this.director.random(),this.save.lossStreak);
+    const specs=director.spec(slot,this.round,batch,{army:this.soldiers,power:this.save.power,lane:this.lane}),caged:number[]=[];
+    // Moving groups start out in the fog, keeping their distances from each other.
+    const moving=specs.filter(s=>!s.caged&&!s.overpass),lead=moving.length?Math.max(0,ENEMY_HORIZON-Math.min(...moving.map(s=>s.gap))):0;
+    for(const group of specs){
+      const extra=group.caged?HORDE_LEAD:group.overpass?0:lead;
+      const approach=group.caged?HORDE_LEAD/PLAYER_SPEED:extra/(PLAYER_SPEED+group.speed+APPROACH_BOOST);
+      this.spawnWave(false,{lane:group.lane,count:group.count,gap:group.gap+extra,hp:group.hp,speed:group.speed,shooters:group.shooters,boss:group.boss,weight:group.weight,dense:group.dense,caged:group.caged});
+      if(group.caged)caged.push(this.wave);else if(extra)this.formations.get(this.wave)!.approachGap=group.gap;
+      this.groupTrack.set(this.wave,{spawnedAt:this.elapsed,eta:group.eta+approach+(group.overpass?4.4:0),contacts:0,army:this.soldiers,heart:false});
+      if(group.overpass){
+        const formation=this.formations.get(this.wave)!;const bridge:Bridge={id:this.id++,distance:formation.distance,lane:group.lane,until:this.elapsed+16};this.bridges.push(bridge);
+        const members=this.enemies.filter(e=>e.wave===this.wave),rows=Math.ceil(members.length/5);formation.releaseAt=this.elapsed+4.4+(rows-1)*.075;
+        members.forEach((e,i)=>{e.entry={bridgeId:bridge.id,starts:this.elapsed,lands:this.elapsed+4.4+Math.floor(i/5)*.075,from:group.lane<0?-13:13,distance:e.distance};});
+      }
     }
+    const finale=specs.find(s=>s.segment);if(finale)this.placeHorde(finale,caged,HORDE_LEAD);
     this.roundLastSpawn=this.elapsed;this.roundNextAt=this.elapsed+roundDelay(this.roundIntensity,false,false);
   }
   private beginSequence(guided:boolean){
@@ -577,10 +715,34 @@ export class Game{
       this.nextTutorialWave=this.elapsed+7;this.spawnWave(false,{count:32,gap:50,lane:this.lane,hp:.2});
     }
   }
+  /** Something worth shooting in the current lane: enemies, a crate, a barricade or a growing gate. */
+  private targetAhead(playerDistance:number){
+    return this.enemies.some(e=>!e.dead&&!e.entry&&!e.escaped&&!e.caged&&e.lane===this.lane&&e.distance>playerDistance)
+      ||this.powerups.some(p=>!p.collected&&p.lane===this.lane)||this.barricades.some(b=>b.lane===this.lane)
+      ||this.gates.some(g=>!g.passed&&g.distance>playerDistance&&!!(this.lane<0?g.left:g.right).grow);
+  }
+  /** Feed each finished group to the round director: time to clear, contacts and hearts. */
+  private resolveGroups(){
+    for(const [wave,track] of this.groupTrack){
+      if(this.enemies.some(e=>e.wave===wave&&!e.dead&&!e.escaped))continue;
+      this.groupTrack.delete(wave);
+      const base=weaponDps(this.soldiers,this.save.power),boosted=weaponDps(this.soldiers,this.save.power,this.activeWeapon)*this.damageMultiplier;
+      this.roundDirector?.observe({eta:track.eta,seconds:this.elapsed-track.spawnedAt,contacts:track.contacts,army:track.army,heart:track.heart,boost:boosted/Math.max(1e-6,base)});
+    }
+  }
+  /** Once per run, the first serious setback brings visible reinforcements from below. */
+  private tryRescue(){
+    this.peakArmy=Math.max(this.peakArmy,this.soldiers);
+    if(this.rescueUsed||this.phase!=='playing'||this.soldiers<=0)return;
+    if(this.defense>=HEARTS&&this.soldiers>Math.max(4,Math.floor(this.peakArmy*.3)))return;
+    this.rescueUsed=true;const before=this.soldiers;
+    this.soldiers=Math.min(ARMY_CAP,this.soldiers+RESCUE_TROOPS);this.syncTroops();
+    this.events.push({type:'rescue',x:this.x,distance:this.playerDistance,gain:this.soldiers-before,troops:this.soldiers});
+  }
   update(dt:number){
     if(this.phase==='overrun'){dt=clamp(dt,0,.05);if(dt)this.updateOverrun(dt);return;}
     if(this.phase!=='playing')return;dt=clamp(dt,0,.05);if(!dt)return;
-    this.troops.sync(this.soldiers);
+    this.syncTroops();
     // Dense assaults refill quickly; every other portal creates a deliberate breathing window.
     // Existing enemies finish their approach naturally; no visible units are despawned.
     if(!this.rounds&&!this.choreographed&&!this.enemies.some(e=>!e.dead)&&!this.skyRaiders.length&&(!this.tutorialActive||this.elapsed>=46)){
@@ -594,12 +756,13 @@ export class Game{
     this.x+=(this.targetX-this.x)*Math.min(1,dt*16);
     this.targetOffset=clamp(this.targetOffset,-MANEUVER_BACK,MANEUVER_FORWARD);const shift=this.targetOffset-this.offset;
     this.offset+=Math.sign(shift)*Math.min(Math.abs(shift),MANEUVER_SPEED*dt);this.offset=clamp(this.offset,-Math.min(MANEUVER_BACK,this.distance),MANEUVER_FORWARD);
-    this.troops.update(dt,this.troops.center(this.x)-previousCenter);
+    this.troops.update(dt,this.troops.center(this.x)-previousCenter,this.troops.center(this.x));
     const playerDistance=this.playerDistance;
     if(this.rounds)this.updateRounds(dt);else if(this.choreographed)this.updateSequence(dt);else this.updateTutorial();this.updateSkyRaid(dt);
+    this.updateAmmoSupply();this.collectAmmo();
     // Save a full charge during quiet stretches; fire automatically into a reachable target.
     const ahead=(target:{lane?:Lane;distance:number})=>target.lane===this.lane&&target.distance>playerDistance&&target.distance-playerDistance<65;
-    if(this.abilityCharge>=100&&(this.enemies.some(e=>!e.dead&&!e.entry&&ahead(e))||this.skyRaiders.some(e=>e.landed&&!e.dead&&ahead(e))||this.powerups.some(p=>!p.collected&&p.hp>0&&ahead(p))))this.activateAbility();
+    if(this.abilityCharge>=100&&(this.enemies.some(e=>!e.dead&&!e.entry&&!e.escaped&&!e.caged&&ahead(e))||this.skyRaiders.some(e=>e.landed&&!e.dead&&ahead(e))||this.powerups.some(p=>!p.collected&&p.hp>0&&ahead(p))))this.activateAbility();
     if(this.soldiers<=0){this.endReason='La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.';this.finish();return;}
     for(const gate of this.gates)if(!gate.passed&&playerDistance>=gate.distance){
       // Record the fight before the portal replenishes the squad.
@@ -608,12 +771,20 @@ export class Game{
       if(choice.weapon&&!rejected){
         // A voluntary purchase pays the full displayed cost, bypassing combat protection.
         this.loss(choice.value,this.x,true);this.weapon=choice.weapon;this.weaponUntil=this.elapsed+WEAPON_DURATION;
-      }else if(!choice.weapon){this.soldiers=applyGate(before,choice.op,choice.value);this.troops.sync(this.soldiers);}
+      }else if(!choice.weapon){this.soldiers=applyGate(before,choice.op,choice.value);this.syncTroops();}
       this.events.push({type:'gate',x:this.x,distance:playerDistance,text:choice.op+choice.value,gain:this.soldiers-before,multiplier:choice.op==='×',weapon:choice.weapon,rejected,troops:this.soldiers});
       if(gate.id>0&&gate.id%2===0)this.recoveryUntil=this.elapsed+2.2;
       if(!this.rounds&&!this.choreographed&&(!this.tutorialActive||this.elapsed>45))this.addGate();
     }
     this.gates=this.gates.filter(g=>!g.passed||playerDistance-g.distance<5);
+    for(const pickup of this.pickups)if(!pickup.taken&&playerDistance>=pickup.distance){
+      pickup.taken=true;if(this.lane!==pickup.lane)continue;
+      const before=this.soldiers;this.soldiers=Math.min(ARMY_CAP,this.soldiers+pickup.value);this.syncTroops();
+      this.events.push({type:'pickup',x:this.x,distance:pickup.distance,gain:this.soldiers-before,troops:this.soldiers});
+    }
+    this.pickups=this.pickups.filter(p=>!p.taken||playerDistance-p.distance<3);
+    // A horde left behind its barricade breaks out by itself when the squad comes close.
+    for(const barricade of [...this.barricades])if(barricade.distance-playerDistance<=BREAKOUT_GAP)this.releaseHorde(barricade,false);
     for(const obstacle of this.obstacles)if(!obstacle.passed&&playerDistance>=obstacle.distance-.6){
       obstacle.passed=true;const choice=this.lane<0?obstacle.left:obstacle.right;
       if(choice.kind==='wall'){this.endReason='Hai colpito un muro. Cambia corsia prima del blocco.';this.loss(this.soldiers,this.x,true);this.events.push({type:'obstacle',x:this.x,distance:obstacle.distance,text:'MURO COLPITO'});}
@@ -625,51 +796,73 @@ export class Game{
     const fighting=this.enemies.some(e=>!e.dead&&e.distance-playerDistance<42&&e.lane===this.lane);
     if(fighting){this.stats.seconds+=dt;this.waveStats.seconds+=dt;}
     this.shotTimer-=dt;
-    if(this.shotTimer<=0&&(!this.rounds||this.enemies.some(e=>!e.dead&&!e.entry&&e.lane===this.lane&&e.distance>playerDistance)||this.powerups.some(p=>!p.collected&&p.lane===this.lane))&&Math.abs(this.x-this.targetX)<.25){
+    if(this.ammo>0&&this.shotTimer<=0&&(!this.rounds||this.targetAhead(playerDistance))&&Math.abs(this.x-this.targetX)<.25){
       const mode=this.activeWeapon,weapon=mode?WEAPONS[mode]:undefined;
       const interval=(weapon?.interval??FIRE_INTERVAL)*(this.abilityActive?.55:1);
       this.shotTimer=interval;
       const count=mode==='grenade'?Math.min(5,Math.ceil(this.soldiers/10)):shotCount(this.soldiers);
       const damage=bulletDamage(this.save.power,this.soldiers)*this.damageMultiplier*this.soldiers/Math.max(1,count)*(weapon?.damage??1),center=this.troops.center(this.x);
       const ready=this.troops.units.filter(u=>!u.joining),frontZ=Math.max(-100,...ready.map(u=>u.z));
-      const front=ready.filter(u=>u.z>=frontZ-.2).sort((a,b)=>a.x-b.x);
+      const front=ready.filter(u=>u.z>=frontZ-.85).sort((a,b)=>a.x-b.x);
       // Queue staggered launches; only the volley event plays audio. Muzzles follow actual launches.
+      const ordinary=mode==='grenade'?undefined:planVolley(ready,count,interval,this.id);
       let delay=0;
+      if(front.length)this.spendAmmo(ammoCost(mode));
       if(front.length)for(let i=0;i<count;i++){
-        const unit=front[count>1?Math.round(i*(front.length-1)/(count-1)):0];
+        const unit=ordinary?ordinary[i].unit:front[count>1?Math.round(i*(front.length-1)/(count-1)):0];
         const jitter=((this.id*37+unit.id*17)%101)/100;
-        if(i)delay+=mode==='grenade'?.12+jitter*.045:interval/count*(.6+jitter*.3);
+        if(ordinary)delay=ordinary[i].delay;else if(i)delay+=.12+jitter*.045;
         for(let pellet=0;pellet<(weapon?.pellets??1);pellet++)this.bullets.push({empowered:this.abilityActive,delay,launched:false,explosionSound:i===0,blastLimit:Math.max(4,Math.ceil(this.soldiers/4))*(this.abilityActive?2:1),flight:0,flightTime:.64+i*.035,travelled:0,range:weapon?.range??40,vx:(pellet-((weapon?.pellets??1)-1)/2)*(weapon?.spread??0),id:this.id++,troopId:unit.id,lane:this.lane,x:center+unit.x-.2*unit.scale,y:.99*unit.scale,distance:playerDistance+unit.z+1.05*unit.scale,scale:unit.scale,damage:damage/(weapon?.pellets??1),dead:false,weapon:mode,remainingHits:this.abilityActive?Math.max(3,weapon?.targets??1):(weapon?.targets??1),retention:this.abilityActive?1:(weapon?.retention??1),hitIds:[]});
       }
       if(front.length){if(fighting){this.stats.shots+=count*(weapon?.pellets??1);this.waveStats.shots+=count*(weapon?.pellets??1);}this.events.push({type:'shot',x:this.x,distance:playerDistance});}
     }
     if(this.giantActive){
       this.giantShot-=dt;
-      if(this.giantShot<=0){
+      if(this.giantShot<=0&&this.spendAmmo(1)){
         this.giantShot=.08;
         const x=this.troops.center(this.x),distance=playerDistance+4.4;
         this.bullets.push({id:this.id++,x,y:2.1,distance,scale:2,damage:bulletDamage(this.save.power,this.soldiers)*this.damageMultiplier*this.soldiers*.6,dead:false,lane:this.lane,weapon:'heavy',range:48,travelled:0});
         this.events.push({type:'shot',x,distance,muzzles:[{x,y:2.1,distance}]});
       }
     }
+    if(this.tankActive){
+      // The allied tank rolls behind the squad and fires piercing shells over it.
+      this.tankShot-=dt;
+      if(this.tankShot<=0&&(!this.rounds||this.targetAhead(playerDistance))&&this.spendAmmo(1)){
+        this.tankShot=.5;
+        const x=this.troops.center(this.x),distance=playerDistance-this.troops.depth-1.4;
+        this.bullets.push({id:this.id++,x,y:1.45,distance,origin:distance,scale:1.8,damage:bulletDamage(this.save.power,this.soldiers)*this.damageMultiplier*Math.max(12,this.soldiers)*.9,dead:false,lane:this.lane,weapon:'heavy',range:50,travelled:0,remainingHits:4,retention:.85,hitIds:[]});
+        this.events.push({type:'shot',x,distance,muzzles:[{x,y:1.45,distance:distance+1.3}]});
+      }
+    }
     // Survivors smoothly fill the front ranks of their shared formation.
     this.reformEnemies(dt);
-    for(const group of this.formations.values()){if(this.elapsed>=(group.releaseAt??0))group.distance-=dt*group.speed;group.x=group.lane*LANE_X;}
+    for(const group of this.formations.values()){
+      if(this.elapsed>=(group.releaseAt??0)){
+        // Groups that spawned out in the fog march in fast until they reach their planned gap.
+        const approaching=group.approachGap!==undefined&&group.distance-playerDistance>group.approachGap;
+        if(!approaching)group.approachGap=undefined;
+        group.distance-=dt*(group.speed+(approaching?APPROACH_BOOST:0));
+      }
+      group.x=group.lane*LANE_X;
+    }
     for(const enemy of this.enemies){
       if(enemy.dead)continue;
       if(enemy.entry){if(this.elapsed<enemy.entry.lands)continue;enemy.entry=undefined;if(enemy.shooter)enemy.fireTimer=0;this.events.push({type:'entry-land',x:enemy.x,distance:enemy.distance});}
       const group=this.formations.get(enemy.wave);
       if(group){enemy.x=group.x+enemy.slotX;enemy.distance=group.distance+enemy.slotZ;}
       const gap=enemy.distance-playerDistance;
-      if(enemy.shooter&&gap>10&&gap<58){
+      if(enemy.escaped){if(gap<-12)enemy.dead=true;continue;}
+      if(enemy.shooter&&!enemy.caged&&gap>10&&gap<58){
         enemy.fireTimer-=dt*(1+.25*Math.floor(this.elapsed/60));
         if(enemy.fireTimer<=0&&this.enemyBullets.filter(b=>!b.dead).length<5){
           this.enemyFire(enemy);enemy.fireTimer=3.2+(enemy.id%4)*.25;
         }
       }
     }
+    this.separateEnemyGroups(dt);
     // Spatial queries still resolve every projectile independently, including against a giant.
-    const grid=new EnemyGrid(this.enemies.filter(e=>!e.entry));
+    const grid=new EnemyGrid(this.enemies.filter(e=>!e.entry&&!e.escaped&&!e.caged));
     for(const bullet of this.bullets){
       if(bullet.launched===false){
         bullet.delay=Math.max(0,(bullet.delay??0)-dt);
@@ -682,8 +875,8 @@ export class Game{
         bullet.y=.99*unit.scale;bullet.distance=playerDistance+unit.z+1.05*unit.scale;
         bullet.origin=bullet.distance;
         if(bullet.weapon==='grenade'){
-          const target=this.enemies.filter(e=>!e.dead&&!e.entry&&e.lane===bullet.lane&&e.distance>playerDistance+4).sort((a,b)=>a.distance-b.distance)[0];
-          const crate=this.powerups.filter(p=>!p.collected&&p.hp>0&&p.lane===bullet.lane&&p.distance>playerDistance+2).sort((a,b)=>a.distance-b.distance)[0];
+          const target=this.enemies.filter(e=>!e.dead&&!e.entry&&!e.escaped&&!e.caged&&e.lane===bullet.lane&&e.distance>playerDistance+4).sort((a,b)=>a.distance-b.distance)[0];
+          const crate=[...this.powerups.filter(p=>!p.collected&&p.hp>0),...this.barricades].filter(p=>p.lane===bullet.lane&&p.distance>playerDistance+2).sort((a,b)=>a.distance-b.distance)[0];
           // Re-aim every launch at the advancing front, adding a small depth variation.
           const drift=((bullet.id*29)%11)/10*.9;
           bullet.landing=crate&&(!target||crate.distance<target.distance)?crate.distance:playerDistance+clamp((target?target.distance-target.speed*(bullet.flightTime??.7):playerDistance+16)-playerDistance+drift,6,bullet.range??20);
@@ -703,7 +896,11 @@ export class Game{
       const before=bullet.distance;bullet.distance+=dt*42;bullet.x+=(bullet.vx??0)*dt;bullet.travelled=(bullet.travelled??0)+dt*42;
       if(bullet.travelled>PROJECTILE_TRAVEL){bullet.dead=true;continue;}
       const crate=this.powerups.filter(p=>!p.collected&&p.hp>0&&p.lane===bullet.lane&&before<=p.distance+.5&&bullet.distance>=p.distance-.5).sort((a,b)=>a.distance-b.distance)[0];
-      if(crate){const first=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane);if(!first||crate.distance-.5<first.distance-first.radius){this.hitPowerup(crate,rangedDamage(bullet.damage,bullet.travelled??0,bullet.range));bullet.dead=true;continue;}}
+      if(crate){const first=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane);if(!first||crate.distance-.5<first.distance-first.radius){this.hitPowerup(crate,bullet.scale===1.8?4:1);bullet.dead=true;continue;}}
+      const barricade=this.barricades.find(b=>b.lane===bullet.lane&&before<=b.distance+.4&&bullet.distance>=b.distance-.4);
+      if(barricade){const first=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane);if(!first||barricade.distance-.4<first.distance-first.radius){this.hitBarricade(barricade,rangedDamage(bullet.damage,bullet.travelled??0,bullet.range),bullet.x);bullet.dead=true;continue;}}
+      const portal=this.gates.find(g=>!g.passed&&!!(bullet.lane===-1?g.left:g.right).grow&&before<=g.distance+.3&&bullet.distance>=g.distance-.3);
+      if(portal&&bullet.lane){const first=grid.firstHit(bullet.x,before,bullet.distance,bullet.lane);if(!first||portal.distance-.3<first.distance-first.radius){this.growGate(portal,bullet.lane,bullet.x);bullet.dead=true;continue;}}
       const wall=this.obstacles.find(o=>{const side=bullet.lane===-1?o.left:o.right;return side.kind==='wall'&&before<=o.distance+.35&&bullet.distance>=o.distance-.35;});
       for(const raider of this.skyRaiders){
         if(bullet.dead)break;
@@ -726,17 +923,17 @@ export class Game{
     if(!this.rounds&&!this.choreographed&&this.playerDistance+38>=this.nextPowerup&&!this.powerups.some(p=>!p.collected&&p.distance>this.playerDistance+3))this.addPowerup();
     for(const target of this.powerups)if(!target.collected&&target.distance<=playerDistance+1&&target.distance>=playerDistance-1.5&&target.lane===this.lane)this.collectPowerup(target);
     this.powerups=this.powerups.filter(p=>!p.collected&&p.distance>=playerDistance-2);
-    for(const enemy of this.enemies)if(!enemy.dead&&!enemy.entry&&enemy.distance<playerDistance+(enemy.boss?1.5:.65)){
+    for(const enemy of this.enemies)if(!enemy.dead&&!enemy.entry&&!enemy.escaped&&!enemy.caged&&enemy.distance<playerDistance+(enemy.boss?1.5:.65)){
       const touching=enemy.lane===this.lane&&Math.abs(enemy.x-this.troops.center(this.x))<this.troops.halfWidth+enemy.radius;
       if(!touching){
-        if(enemy.distance<playerDistance-1){this.breach(enemy);return;}
+        if(enemy.distance<playerDistance-1){this.breach(enemy);if(this.phase!=='playing')return;}
         continue;
       }
       enemy.dead=true;
       const group=this.formations.get(enemy.wave);
       if(group&&!enemy.boss){const survivors=this.enemies.filter(e=>!e.dead&&!e.boss&&e.wave===enemy.wave).length;group.hp=Math.min(group.hp,survivors*group.unitHp);}
-      this.stats.contacts++;this.waveStats.contacts++;
-      // Every physical contact trades exactly one soldier, even below the pacing reserve.
+      this.stats.contacts++;this.waveStats.contacts++;const track=this.groupTrack.get(enemy.wave);if(track)track.contacts++;
+      // Crowd clash: every enemy that reaches the squad takes exactly one soldier with it.
       this.loss(1,enemy.x,true);
       if(this.soldiers===0)break;
     }
@@ -747,6 +944,7 @@ export class Game{
     }
     this.bullets=this.bullets.filter(b=>!b.dead);this.enemyBullets=this.enemyBullets.filter(b=>!b.dead);this.enemies=this.enemies.filter(e=>!e.dead);
     const activeWaves=new Set(this.enemies.map(e=>e.wave));for(const wave of this.formations.keys())if(!activeWaves.has(wave))this.formations.delete(wave);
+    if(this.rounds){this.resolveGroups();this.tryRescue();}
     if(this.rounds&&this.soldiers>0)this.completeRound();
     if(this.soldiers<=0){this.soldiers=0;this.endReason='La squadra è stata eliminata. Usa la raffica o cambia corsia per evitare gli impatti.';this.finish();}
   }

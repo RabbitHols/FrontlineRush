@@ -1,6 +1,5 @@
 {
   "Lingua": "语言",
-  "TRUPPE / 50": "士兵 / 50",
   "ELIMINATI": "击败数",
   "CORSA ENDLESS": "无尽挑战",
   "ENDLESS": "无尽",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "重型弹",
   "DANNO ×2": "伤害 ×2",
   "SERVONO {n} SOLDATI": "需要 {n} 名士兵",
-  "FINO A 50 SOLDATI": "最多 50 名士兵",
   "{n} s": "{n} 秒",
   "SOLDATI INSUFFICIENTI": "士兵不足",
   "Scegli il potenziamento": "选择强化",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "生效中 · {n}秒",
   "TOCCA O PREMI SPAZIO": "点击或按空格",
   "ELIMINA NEMICI · {n}%": "消灭敌人 · {n}%",
-  "DIFESA · {n}/1": "防线 · {n}/1",
+  "CUORI · {n}/3": "生命 · {n}/3",
   "DIFESA COLPITA · {n}/1": "防线受损 · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "即将到来：{enemy} · {lane}",
   "ORDA": "敌群",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "抵挡{n}发子弹",
   "+{n}% danno base": "基础伤害+{n}%",
   "Supera le ondate.": "抵御敌人波次。",
-  "Scegli il prossimo potenziamento.": "选择下一项升级。"
+  "Scegli il prossimo potenziamento.": "选择下一项升级。",
+  "CARRO ARMATO": "坦克",
+  "MUNIZIONI": "弹药",
+  "POCHE MUNIZIONI": "弹药不足",
+  "ARMA SCARICA": "弹药耗尽",
+  "Munizioni della squadra": "小队弹药",
+  "Munizioni: {n} su {max}": "弹药：{n}/{max}",
+  "+{n} MUNIZIONI": "+{n} 弹药",
+  "Arma scarica! Raccogli le casse di munizioni.": "弹药耗尽！拾取弹药箱。"
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Director} from './director';
-import {Game,freshSave} from './game';
+import {Game,freshSave,HEARTS} from './game';
 import {runPacing,RUN_MIN,RUN_MAX} from './run-pacing';
 
 test('Gaussian mixture concentrates run targets near 5–6 minutes with rare bounded tails',()=>{
@@ -29,7 +29,7 @@ test('a skilled player can pass every old deadline without forced damage',()=>{
   g.elapsed=target-12;g.enemies=[];g.enemyBullets=[];g.formations.clear();g.gates=[];g.powerups=[];
   Object.defineProperty(g,'spawnWave',{value:()=>{}});Reflect.set(g,'nextSkyRaidAt',Infinity);Reflect.set(g,'nextPowerup',Infinity);
   for(let i=0;i<60*90;i++)g.update(1/60);
-  assert.equal(g.phase,'playing');assert.equal(g.soldiers,50);assert.equal(g.defense,1);assert.equal(g.stats.pressureShots,0);assert.ok(g.elapsed>target+70);
+  assert.equal(g.phase,'playing');assert.equal(g.stats.losses,0);assert.ok(g.soldiers>=50);assert.equal(g.defense,HEARTS);assert.equal(g.stats.pressureShots,0);assert.ok(g.elapsed>target+70);
  }
 });
 test('pressure timing freezes during pause',()=>{

@@ -1,6 +1,5 @@
 {
   "Lingua": "Lingua",
-  "TRUPPE / 50": "TRUPPE / 50",
   "ELIMINATI": "ELIMINATI",
   "CORSA ENDLESS": "CORSA ENDLESS",
   "ENDLESS": "ENDLESS",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "COLPI PESANTI",
   "DANNO ×2": "DANNO ×2",
   "SERVONO {n} SOLDATI": "SERVONO {n} SOLDATI",
-  "FINO A 50 SOLDATI": "FINO A 50 SOLDATI",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "SOLDATI INSUFFICIENTI",
   "Scegli il potenziamento": "Scegli il potenziamento",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "ATTIVA · {n} s",
   "TOCCA O PREMI SPAZIO": "TOCCA O PREMI SPAZIO",
   "ELIMINA NEMICI · {n}%": "ELIMINA NEMICI · {n}%",
-  "DIFESA · {n}/1": "DIFESA · {n}/1",
+  "CUORI · {n}/3": "CUORI · {n}/3",
   "DIFESA COLPITA · {n}/1": "DIFESA COLPITA · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "IN ARRIVO: {enemy} · {lane}",
   "ORDA": "ORDA",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Blocca {n} proiettili",
   "+{n}% danno base": "+{n}% danno base",
   "Supera le ondate.": "Supera le ondate.",
-  "Scegli il prossimo potenziamento.": "Scegli il prossimo potenziamento."
+  "Scegli il prossimo potenziamento.": "Scegli il prossimo potenziamento.",
+  "CARRO ARMATO": "CARRO ARMATO",
+  "MUNIZIONI": "MUNIZIONI",
+  "POCHE MUNIZIONI": "POCHE MUNIZIONI",
+  "ARMA SCARICA": "ARMA SCARICA",
+  "Munizioni della squadra": "Munizioni della squadra",
+  "Munizioni: {n} su {max}": "Munizioni: {n} su {max}",
+  "+{n} MUNIZIONI": "+{n} MUNIZIONI",
+  "Arma scarica! Raccogli le casse di munizioni.": "Arma scarica! Raccogli le casse di munizioni."
 }

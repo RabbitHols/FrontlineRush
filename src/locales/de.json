@@ -1,6 +1,5 @@
 {
   "Lingua": "Sprache",
-  "TRUPPE / 50": "TRUPPEN / 50",
   "ELIMINATI": "ABSCHÜSSE",
   "CORSA ENDLESS": "ENDLOSLAUF",
   "ENDLESS": "ENDLOS",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "SCHWERE SCHÜSSE",
   "DANNO ×2": "SCHADEN ×2",
   "SERVONO {n} SOLDATI": "{n} SOLDATEN NÖTIG",
-  "FINO A 50 SOLDATI": "BIS ZU 50 SOLDATEN",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "ZU WENIG SOLDATEN",
   "Scegli il potenziamento": "Wähle dein Upgrade",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "AKTIV · {n} s",
   "TOCCA O PREMI SPAZIO": "TIPPEN ODER LEERTASTE",
   "ELIMINA NEMICI · {n}%": "GEGNER BESIEGEN · {n}%",
-  "DIFESA · {n}/1": "VERTEIDIGUNG · {n}/1",
+  "CUORI · {n}/3": "HERZEN · {n}/3",
   "DIFESA COLPITA · {n}/1": "VERTEIDIGUNG GETROFFEN · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "IM ANMARSCH: {enemy} · {lane}",
   "ORDA": "HORDE",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Blockt {n} Projektile",
   "+{n}% danno base": "+{n}% Grundschaden",
   "Supera le ondate.": "Überstehe die Wellen.",
-  "Scegli il prossimo potenziamento.": "Wähle deine nächste Verbesserung."
+  "Scegli il prossimo potenziamento.": "Wähle deine nächste Verbesserung.",
+  "CARRO ARMATO": "PANZER",
+  "MUNIZIONI": "MUNITION",
+  "POCHE MUNIZIONI": "WENIG MUNITION",
+  "ARMA SCARICA": "MUNITION LEER",
+  "Munizioni della squadra": "Munition des Trupps",
+  "Munizioni: {n} su {max}": "Munition: {n} von {max}",
+  "+{n} MUNIZIONI": "+{n} MUNITION",
+  "Arma scarica! Raccogli le casse di munizioni.": "Munition leer! Sammle Munitionskisten ein."
 }

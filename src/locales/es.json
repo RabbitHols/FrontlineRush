@@ -1,6 +1,5 @@
 {
   "Lingua": "Idioma",
-  "TRUPPE / 50": "TROPAS / 50",
   "ELIMINATI": "BAJAS",
   "CORSA ENDLESS": "CARRERA INFINITA",
   "ENDLESS": "SIN FIN",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "TIROS PESADOS",
   "DANNO ×2": "DAÑO ×2",
   "SERVONO {n} SOLDATI": "NECESITAS {n} TROPAS",
-  "FINO A 50 SOLDATI": "HASTA 50 TROPAS",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "TROPAS INSUFICIENTES",
   "Scegli il potenziamento": "Elige tu mejora",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "ACTIVA · {n} s",
   "TOCCA O PREMI SPAZIO": "TOCA O PULSA ESPACIO",
   "ELIMINA NEMICI · {n}%": "ELIMINA ENEMIGOS · {n}%",
-  "DIFESA · {n}/1": "DEFENSA · {n}/1",
+  "CUORI · {n}/3": "CORAZONES · {n}/3",
   "DIFESA COLPITA · {n}/1": "DEFENSA DAÑADA · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "SE ACERCA: {enemy} · {lane}",
   "ORDA": "HORDA",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Bloquea {n} proyectiles",
   "+{n}% danno base": "+{n}% de daño base",
   "Supera le ondate.": "Supera las oleadas.",
-  "Scegli il prossimo potenziamento.": "Elige tu próxima mejora."
+  "Scegli il prossimo potenziamento.": "Elige tu próxima mejora.",
+  "CARRO ARMATO": "TANQUE",
+  "MUNIZIONI": "MUNICIÓN",
+  "POCHE MUNIZIONI": "POCA MUNICIÓN",
+  "ARMA SCARICA": "SIN MUNICIÓN",
+  "Munizioni della squadra": "Munición del escuadrón",
+  "Munizioni: {n} su {max}": "Munición: {n} de {max}",
+  "+{n} MUNIZIONI": "+{n} MUNICIÓN",
+  "Arma scarica! Raccogli le casse di munizioni.": "¡Sin munición! Recoge cajas de munición."
 }

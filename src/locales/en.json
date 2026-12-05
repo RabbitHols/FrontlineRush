@@ -1,6 +1,5 @@
 {
   "Lingua": "Language",
-  "TRUPPE / 50": "TROOPS / 50",
   "ELIMINATI": "KILLS",
   "CORSA ENDLESS": "ENDLESS RUN",
   "ENDLESS": "ENDLESS",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "HEAVY SHOTS",
   "DANNO ×2": "DAMAGE ×2",
   "SERVONO {n} SOLDATI": "NEED {n} TROOPS",
-  "FINO A 50 SOLDATI": "UP TO 50 TROOPS",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "NOT ENOUGH TROOPS",
   "Scegli il potenziamento": "Choose your upgrade",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "ACTIVE · {n} s",
   "TOCCA O PREMI SPAZIO": "TAP OR PRESS SPACE",
   "ELIMINA NEMICI · {n}%": "DEFEAT ENEMIES · {n}%",
-  "DIFESA · {n}/1": "DEFENSE · {n}/1",
+  "CUORI · {n}/3": "HEARTS · {n}/3",
   "DIFESA COLPITA · {n}/1": "DEFENSE HIT · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "INCOMING: {enemy} · {lane}",
   "ORDA": "HORDE",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Block {n} bullets",
   "+{n}% danno base": "+{n}% base damage",
   "Supera le ondate.": "Survive the waves.",
-  "Scegli il prossimo potenziamento.": "Choose your next upgrade."
+  "Scegli il prossimo potenziamento.": "Choose your next upgrade.",
+  "CARRO ARMATO": "TANK",
+  "MUNIZIONI": "AMMO",
+  "POCHE MUNIZIONI": "LOW AMMO",
+  "ARMA SCARICA": "OUT OF AMMO",
+  "Munizioni della squadra": "Squad ammunition",
+  "Munizioni: {n} su {max}": "Ammo: {n} of {max}",
+  "+{n} MUNIZIONI": "+{n} AMMO",
+  "Arma scarica! Raccogli le casse di munizioni.": "Out of ammo! Collect ammunition crates."
 }

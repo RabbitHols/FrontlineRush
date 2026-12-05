@@ -1,16 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,freshSave,parseSave} from './game';
+import {Game,freshSave,parseSave,HEARTS} from './game';
 import {UNLOCK_ORDER,weaponUnlocked,trialAvailable} from './career';
 function isolated(){const g=new Game(freshSave(),42);g.start();g.enemies=[];g.formations.clear();g.gates=[];g.powerups=[];Reflect.set(g,'nextSkyRaidAt',Infinity);Reflect.set(g,'nextPowerup',Infinity);Object.defineProperty(g,'spawnWave',{value:()=>{}});return g;}
-test('the first escaped enemy ends the run once, even with troops remaining',()=>{
+test('each escaped group costs one heart; the third ends the run once, even with troops remaining',()=>{
  const g=isolated(),template=new Game(freshSave(),42).enemies[0];g.shotTimer=999;
- g.enemies=Array.from({length:20},(_,i)=>({...template,id:900+i,wave:100,lane:-1 as const,x:-2.35,distance:-2,shooter:false}));
+ for(let heart=HEARTS-1;heart>0;heart--){
+  g.enemies=Array.from({length:20},(_,i)=>({...template,id:900+heart*100+i,wave:100+heart,lane:-1 as const,x:-2.35,distance:-2,shooter:false}));
+  g.events=[];g.update(.01);assert.equal(g.defense,heart);assert.equal(g.phase,'playing');assert.equal(g.soldiers,12);
+  assert.ok(g.enemies.every(e=>e.escaped),'the whole group runs past');assert.equal(g.events.filter(e=>e.type==='heart').length,1,'one heart per group');
+  for(let i=0;i<40;i++)g.update(.05);assert.equal(g.enemies.length,0,'escaped groups leave the field');assert.equal(g.soldiers,12);
+ }
+ g.enemies=Array.from({length:20},(_,i)=>({...template,id:900+i,wave:100,lane:-1 as const,x:-2.35,distance:-2,shooter:false}));g.events=[];
  g.update(.01);assert.equal(g.defense,0);assert.equal(g.soldiers,12);assert.equal(g.phase,'overrun');
  for(let i=0;i<200&&g.phase==='overrun';i++)g.update(.05);assert.equal(g.phase,'lost');
  assert.equal(g.events.filter(e=>e.type==='breach').length,1);assert.equal(g.events.filter(e=>e.type==='end').length,1);
  const runs=g.save.runs;g.update(.05);assert.equal(g.save.runs,runs);
- g.reset();assert.equal(g.defense,1);
+ g.reset();assert.equal(g.defense,HEARTS);
 });
 test('special burst automatically uses earned charge on a target, freezes on pause, and resets',()=>{
  const g=isolated();assert.equal(g.activateAbility(),false);g.abilityCharge=100;

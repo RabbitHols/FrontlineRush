@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,freshSave} from './game';
+import {Game,freshSave,HEARTS} from './game';
 function ambush(army:number,count=1,boss=false){
  const g=new Game(freshSave(),42);g.start(undefined,{rounds:true});g.update(.01);const template=g.enemies[0];g.soldiers=army;g.troops.reset(army);g.shotTimer=999;g.formations.clear();g.gates=[];g.powerups=[];
- g.enemies=Array.from({length:count},(_,i)=>({...template,id:900+i,x:-g.x,lane:-g.lane as -1|1,distance:g.playerDistance-1.1+i*.7,shooter:false,boss,entry:undefined}));g.events=[];g.update(.01);return g;
+ g.defense=1;g.enemies=Array.from({length:count},(_,i)=>({...template,id:900+i,x:-g.x,lane:-g.lane as -1|1,distance:g.playerDistance-1.1+i*.7,shooter:false,boss,entry:undefined}));g.events=[];g.update(.01);return g;
 }
 test('one escaped enemy runs behind the squad and eliminates each soldier with an arriving shot',()=>{
  for(const army of [1,12,50]){
@@ -27,7 +27,7 @@ test('a passing group turns around; pause freezes bullets and reset clears the s
  g.phase='paused';for(let i=0;i<30;i++)g.update(.05);
  assert.equal(JSON.stringify({sequence:g.overrun,bullets:g.enemyBullets,soldiers:g.soldiers,positions:g.enemies.map(e=>e.distance)}),state);
  g.phase='overrun';for(let i=0;i<200&&g.phase==='overrun';i++)g.update(.05);assert.equal(g.phase,'lost');
- g.reset();assert.equal(g.overrun,undefined);assert.equal(g.enemyBullets.length,0);assert.equal(g.defense,1);
+ g.reset();assert.equal(g.overrun,undefined);assert.equal(g.enemyBullets.length,0);assert.equal(g.defense,HEARTS);
 });
 test('a giant can trigger the sequence and guards cannot reverse an already lost breach',()=>{
  const g=ambush(12,1,true);g.guard=100;

@@ -1,6 +1,5 @@
 {
   "Lingua": "言語",
-  "TRUPPE / 50": "兵士 / 50",
   "ELIMINATI": "撃破数",
   "CORSA ENDLESS": "エンドレス",
   "ENDLESS": "エンドレス",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "強化弾",
   "DANNO ×2": "ダメージ ×2",
   "SERVONO {n} SOLDATI": "兵士が{n}人必要",
-  "FINO A 50 SOLDATI": "兵士は最大50人",
   "{n} s": "{n}秒",
   "SOLDATI INSUFFICIENTI": "兵士が足りません",
   "Scegli il potenziamento": "強化を選ぼう",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "発動中 · {n}秒",
   "TOCCA O PREMI SPAZIO": "タップ／スペース",
   "ELIMINA NEMICI · {n}%": "敵を倒して充填 · {n}%",
-  "DIFESA · {n}/1": "防衛 · {n}/1",
+  "CUORI · {n}/3": "ハート · {n}/3",
   "DIFESA COLPITA · {n}/1": "防衛に被害 · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "接近中：{enemy} · {lane}",
   "ORDA": "大群",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "弾を{n}発防ぐ",
   "+{n}% danno base": "基礎ダメージ+{n}%",
   "Supera le ondate.": "ウェーブを生き抜こう。",
-  "Scegli il prossimo potenziamento.": "次の強化を選ぼう。"
+  "Scegli il prossimo potenziamento.": "次の強化を選ぼう。",
+  "CARRO ARMATO": "戦車",
+  "MUNIZIONI": "弾薬",
+  "POCHE MUNIZIONI": "弾薬残りわずか",
+  "ARMA SCARICA": "弾薬切れ",
+  "Munizioni della squadra": "部隊の弾薬",
+  "Munizioni: {n} su {max}": "弾薬：{n}/{max}",
+  "+{n} MUNIZIONI": "弾薬 +{n}",
+  "Arma scarica! Raccogli le casse di munizioni.": "弾薬切れ！弾薬箱を拾おう。"
 }

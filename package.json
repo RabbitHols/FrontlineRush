@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:release": "tsc --noEmit && vite build --mode release",
     "test": "node --import tsx --test src/*.test.ts",
-    "assets": "python3 scripts/generate-soldiers.py && python3 scripts/generate-environment.py && python3 scripts/prepare-audio.py",
+    "assets": "python3 scripts/prepare-toon-soldiers.py && python3 scripts/generate-environment.py && python3 scripts/prepare-audio.py",
     "balance": "node --import tsx scripts/balance.ts",
     "build:pages": "tsc --noEmit && vite build --mode release --base=/FrontlineRush/ && node scripts/prepare-pages.mjs"
   },

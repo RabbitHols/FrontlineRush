@@ -13,8 +13,8 @@ const sun = new DirectionalLight('key',new Vector3(-.6,-1,-.8),scene);sun.positi
 const shadows = new ShadowGenerator(2048,sun);shadows.usePercentageCloserFiltering=true;shadows.bias=.001;shadows.normalBias=.02;
 const floor=MeshBuilder.CreateGround('floor',{width:200,height:200},scene);floor.position.y=-.02;floor.receiveShadows=true;
 const mat=new StandardMaterial('floor-material',scene);mat.diffuseColor=Color3.FromHexString('#253d50');mat.specularColor=Color3.Black();floor.material=mat;
-let motion='run',rotate=false;
-document.querySelectorAll<HTMLButtonElement>('[data-motion]').forEach(button=>button.onclick=()=>{motion=button.dataset.motion!;document.querySelectorAll('[data-motion]').forEach(x=>x.classList.toggle('active',x===button));});
+let motion='run',rotate=false,motionTime=0;
+document.querySelectorAll<HTMLButtonElement>('[data-motion]').forEach(button=>button.onclick=()=>{motion=button.dataset.motion!;motionTime=0;document.querySelectorAll('[data-motion]').forEach(x=>x.classList.toggle('active',x===button));});
 document.getElementById('rotate')!.onclick=()=>{rotate=!rotate;document.getElementById('rotate')!.classList.toggle('active',rotate);};
 const assets=new SoldierAssets(scene);
 const units: ReturnType<SoldierAssets['create']>[]=[];
@@ -22,8 +22,16 @@ assets.load().then(()=>{
   const blue=assets.create(),red=assets.create(true);blue.position.x=-.8;red.position.x=.8;
   units.push(blue,red);
   for(const unit of units)for(const mesh of unit.getChildMeshes())shadows.addShadowCaster(mesh);
-  document.getElementById('status')!.textContent='GLB · 6.786 triangoli · 7 parti articolate · 3 animazioni per modello';
-}).catch(()=>{document.getElementById('status')!.textContent='Impossibile caricare i modelli. Ricarica la pagina.';});
+  document.getElementById('status')!.textContent='Quaternius · 6.956 triangoli · scheletro animato · 17 animazioni';
+}).catch(error=>{console.error(error);document.getElementById('status')!.textContent='Impossibile caricare i modelli. Ricarica la pagina.';});
 let time=0;
-engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000);time+=dt;if(rotate)camera.alpha+=dt*.25;units.forEach((unit,i)=>{const running=motion==='run';assets.animate(unit,time+i*.13,running,motion==='fire');unit.position.y=running?Math.abs(Math.sin(time*10+i))*.035:Math.sin(time*2)*.008;});scene.render();});
+engine.runRenderLoop(()=>{
+  const dt=Math.min(.05,engine.getDeltaTime()/1000);time+=dt;motionTime+=dt;
+  if(rotate)camera.alpha+=dt*.25;
+  units.forEach((unit,i)=>{
+    const clip=motion==='death'?'Death':motion==='runfire'?'RunFire':motion==='run'?'Run':motion==='fire'?'Fire':'Idle';
+    assets.pose(unit,motionTime+(motion==='death'?0:i*.13),clip,motion!=='death');
+  });
+  scene.render();
+});
 window.addEventListener('resize',()=>engine.resize());

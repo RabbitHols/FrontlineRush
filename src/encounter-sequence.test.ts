@@ -41,7 +41,8 @@ test('opening choreography has all six beats and does not hold a defending squad
   for(let i=0;i<120*60&&g.phase==='playing';i++){
    const threat=g.enemies.filter(e=>!e.dead&&!e.entry).sort((a,b)=>a.distance-b.distance)[0];
    const gate=g.gates.find(p=>!p.passed&&p.distance-g.playerDistance<9),crate=g.powerups.find(p=>!p.collected&&p.distance>g.playerDistance&&p.distance-g.playerDistance<23);
-   if(threat&&threat.distance-g.playerDistance<20)g.selectLane(threat.lane);else if(gate)g.selectLane(-1);else if(crate)g.selectLane(crate.lane);else if(threat)g.selectLane(threat.lane);
+   const ammo=g.ammoPickups.find(p=>!p.taken&&p.distance-g.playerDistance>0&&p.distance-g.playerDistance<14);
+   if(ammo&&g.ammo<=90)g.selectLane(ammo.lane);else if(threat&&threat.distance-g.playerDistance<20)g.selectLane(threat.lane);else if(gate)g.selectLane(-1);else if(crate)g.selectLane(crate.lane);else if(threat)g.selectLane(threat.lane);
    g.update(1/60);g.events=[];if(g.soldiers===50)capped+=1/60;
   }
   assert.equal(g.phase,'playing',weapon);assert.deepEqual(g.encounterHistory.slice(0,6).map(e=>e.kind),OPENING.map(e=>e.kind));assert.ok(g.stats.losses>=5,weapon);assert.ok(capped<18,weapon);assert.ok(g.save.tutorialComplete);

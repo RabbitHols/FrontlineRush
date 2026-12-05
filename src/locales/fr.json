@@ -1,6 +1,5 @@
 {
   "Lingua": "Langue",
-  "TRUPPE / 50": "TROUPES / 50",
   "ELIMINATI": "ÉLIMINATIONS",
   "CORSA ENDLESS": "COURSE INFINIE",
   "ENDLESS": "SANS FIN",
@@ -88,7 +87,6 @@
   "COLPI PESANTI": "TIRS LOURDS",
   "DANNO ×2": "DÉGÂTS ×2",
   "SERVONO {n} SOLDATI": "IL FAUT {n} SOLDATS",
-  "FINO A 50 SOLDATI": "JUSQU’À 50 SOLDATS",
   "{n} s": "{n} s",
   "SOLDATI INSUFFICIENTI": "PAS ASSEZ DE SOLDATS",
   "Scegli il potenziamento": "Choisis ton amélioration",
@@ -122,7 +120,7 @@
   "ATTIVA · {n} s": "ACTIVE · {n} s",
   "TOCCA O PREMI SPAZIO": "TOUCHE OU ESPACE",
   "ELIMINA NEMICI · {n}%": "ÉLIMINE DES ENNEMIS · {n}%",
-  "DIFESA · {n}/1": "DÉFENSE · {n}/1",
+  "CUORI · {n}/3": "CŒURS · {n}/3",
   "DIFESA COLPITA · {n}/1": "DÉFENSE TOUCHÉE · {n}/1",
   "IN ARRIVO: {enemy} · {lane}": "EN APPROCHE : {enemy} · {lane}",
   "ORDA": "HORDE",
@@ -159,5 +157,13 @@
   "Blocca {n} proiettili": "Bloque {n} projectiles",
   "+{n}% danno base": "+{n}% de dégâts de base",
   "Supera le ondate.": "Survis aux vagues.",
-  "Scegli il prossimo potenziamento.": "Choisis ta prochaine amélioration."
+  "Scegli il prossimo potenziamento.": "Choisis ta prochaine amélioration.",
+  "CARRO ARMATO": "CHAR",
+  "MUNIZIONI": "MUNITIONS",
+  "POCHE MUNIZIONI": "MUNITIONS FAIBLES",
+  "ARMA SCARICA": "À COURT DE MUNITIONS",
+  "Munizioni della squadra": "Munitions de l’escouade",
+  "Munizioni: {n} su {max}": "Munitions : {n} sur {max}",
+  "+{n} MUNIZIONI": "+{n} MUNITIONS",
+  "Arma scarica! Raccogli le casse di munizioni.": "Plus de munitions ! Ramassez les caisses de munitions."
 }

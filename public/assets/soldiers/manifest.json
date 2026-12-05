@@ -1,182 +1,221 @@
 {
+  "source": "scripts/prepare-toon-soldiers.py",
+  "provenance": "Quaternius Toon Shooter Game Kit, CC0 1.0",
+  "normalization": {
+    "scale": 0.9329201444788916,
+    "floor": -0.021191077614903627,
+    "height": 2.05
+  },
   "models": [
     {
       "file": "soldier-blue.glb",
-      "bytes": 267772,
-      "triangles": 6786,
-      "parts": 7,
+      "bytes": 912468,
+      "triangles": 6956,
+      "parts": 1,
+      "weapon": "AK",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-piercing.glb",
-      "bytes": 292424,
-      "triangles": 7118,
-      "parts": 7,
+      "bytes": 884792,
+      "triangles": 7126,
+      "parts": 1,
+      "weapon": "Sniper_2",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-heavy.glb",
-      "bytes": 278120,
-      "triangles": 6934,
-      "parts": 7,
+      "bytes": 817792,
+      "triangles": 6290,
+      "parts": 1,
+      "weapon": "ShortCannon",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-rapid.glb",
-      "bytes": 259652,
-      "triangles": 6684,
-      "parts": 7,
+      "bytes": 855172,
+      "triangles": 6836,
+      "parts": 1,
+      "weapon": "SMG",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-shotgun.glb",
-      "bytes": 272496,
-      "triangles": 6864,
-      "parts": 7,
+      "bytes": 861896,
+      "triangles": 7092,
+      "parts": 1,
+      "weapon": "Shotgun",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-sniper.glb",
-      "bytes": 271072,
-      "triangles": 6840,
-      "parts": 7,
+      "bytes": 934836,
+      "triangles": 7269,
+      "parts": 1,
+      "weapon": "Sniper",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-blue-grenade.glb",
-      "bytes": 265984,
-      "triangles": 6766,
-      "parts": 7,
+      "bytes": 876548,
+      "triangles": 7089,
+      "parts": 1,
+      "weapon": "GrenadeLauncher",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     },
     {
       "file": "soldier-red.glb",
-      "bytes": 267772,
-      "triangles": 6786,
-      "parts": 7,
+      "bytes": 912468,
+      "triangles": 6956,
+      "parts": 1,
+      "weapon": "AK",
       "animations": [
+        "Death",
+        "Duck",
+        "HitReact",
         "Idle",
+        "Fire",
+        "Jump",
+        "Jump_Idle",
+        "Jump_Land",
+        "No",
+        "Punch",
+        "Sprint",
         "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-crowd.glb",
-      "bytes": 138832,
-      "triangles": 2842,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-piercing-crowd.glb",
-      "bytes": 163484,
-      "triangles": 3174,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-heavy-crowd.glb",
-      "bytes": 149180,
-      "triangles": 2990,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-rapid-crowd.glb",
-      "bytes": 130712,
-      "triangles": 2740,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-shotgun-crowd.glb",
-      "bytes": 143552,
-      "triangles": 2920,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-sniper-crowd.glb",
-      "bytes": 142132,
-      "triangles": 2896,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-blue-grenade-crowd.glb",
-      "bytes": 137044,
-      "triangles": 2822,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
-      ]
-    },
-    {
-      "file": "soldier-red-crowd.glb",
-      "bytes": 138832,
-      "triangles": 2842,
-      "parts": 7,
-      "animations": [
-        "Idle",
-        "Run",
-        "Fire"
+        "RunFire",
+        "Walk",
+        "Walk_Shoot",
+        "Wave",
+        "Yes"
       ]
     }
   ],
-  "source": "scripts/generate-soldiers.py",
-  "provenance": "Original soldier bodies; Kenney Blaster Kit 2.1 weapons (CC0), palette baked to vertex colours."
+  "crowd": "GPU baked skeletal animation; geometry shared per loadout",
+  "sourceSha256": "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901"
 }

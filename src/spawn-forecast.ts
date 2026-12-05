@@ -6,7 +6,7 @@ export type SpawnContext={
  army:number;readyArmy:number;power:number;runWeapon?:WeaponMode;weapon?:WeaponMode;weaponRemaining:number;
  giantRemaining:number;elapsed:number;distance:number;progress:number;accuracy:number;recentLosses:number;
  gates:readonly {distance:number;passed:boolean;left:GateChoice;right:GateChoice}[];
- powerups:readonly {distance:number;lane:Lane;hp:number;collected:boolean;reward:'troops'|'heavy'|'giant'|'grenade'}[];
+ powerups:readonly {distance:number;lane:Lane;hp:number;collected:boolean;reward:'troops'|'heavy'|'giant'|'grenade'|'tank'}[];
 };
 export type SpawnForecast={army:number;expectedArmy:number;horizon:number;baseDps:number;expectedDps:number;bonusRatio:number;crateSeconds:number;incomingAid:number;recentLosses:number;progress:number;targetArmy:number};
 export function weaponDps(army:number,power:number,weapon?:WeaponMode){

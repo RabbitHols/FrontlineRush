@@ -1,0 +1,37 @@
+{
+  "pack": "Kenney Particle Pack 1.1",
+  "author": "Kenney",
+  "license": "CC0-1.0",
+  "canonical": "https://kenney.nl/assets/particle-pack",
+  "mirror": "https://github.com/Calinou/kenney-particle-pack",
+  "commit": "ab7086639ee73be31abd87feb21bf1402d4e8144",
+  "mirrorReason": "Official website returned HTTP 403 to the asset download request.",
+  "retrieved": "2026-12-05",
+  "files": [
+    {
+      "file": "LICENSE.txt",
+      "gitBlobSha": "e198510d3c6ac7e3dc4370f1f0861d8c617362e8",
+      "url": "https://raw.githubusercontent.com/Calinou/kenney-particle-pack/ab7086639ee73be31abd87feb21bf1402d4e8144/LICENSE.txt"
+    },
+    {
+      "file": "muzzle_02.png",
+      "gitBlobSha": "379ddf2aee5be4972c38a30e978e0828ef53fe0d",
+      "url": "https://raw.githubusercontent.com/Calinou/kenney-particle-pack/ab7086639ee73be31abd87feb21bf1402d4e8144/addons/kenney_particle_pack/muzzle_02.png"
+    },
+    {
+      "file": "smoke_03.png",
+      "gitBlobSha": "34cad39231026b6617f25e03e99c0b860258d010",
+      "url": "https://raw.githubusercontent.com/Calinou/kenney-particle-pack/ab7086639ee73be31abd87feb21bf1402d4e8144/addons/kenney_particle_pack/smoke_03.png"
+    },
+    {
+      "file": "trace_02.png",
+      "gitBlobSha": "8e00eb4020147a0aacb2066ae47a574dbb66dce8",
+      "url": "https://raw.githubusercontent.com/Calinou/kenney-particle-pack/ab7086639ee73be31abd87feb21bf1402d4e8144/addons/kenney_particle_pack/trace_02.png"
+    },
+    {
+      "file": "star_01.png",
+      "gitBlobSha": "79428704236b7be5450bba53c3e44b9616f9db59",
+      "url": "https://raw.githubusercontent.com/Calinou/kenney-particle-pack/ab7086639ee73be31abd87feb21bf1402d4e8144/addons/kenney_particle_pack/star_01.png"
+    }
+  ]
+}

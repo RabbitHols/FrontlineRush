@@ -1,44 +1,85 @@
-import { AssetContainer, Scene, SceneLoader, TransformNode, Vector3 } from '@babylonjs/core';
+import { AnimationGroup, AssetContainer, RawTexture, Scene, SceneLoader, Texture, TransformNode } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
-type Rig = { leftLeg: TransformNode; rightLeg: TransformNode; leftArm: TransformNode; rightArm: TransformNode; head: TransformNode; weapon: TransformNode; weaponPosition: Vector3 };
-/** Reusable original polygon assets. Geometry and materials are shared by instances. */
-export class SoldierAssets {
-  private blue!: AssetContainer;
-  private red!: AssetContainer;
-  private heavy!: AssetContainer;
-  private rigs = new WeakMap<TransformNode, Rig>();
-  private id = 0;
-  constructor(private scene: Scene) {}
-  async load() {
-    [this.blue, this.red, this.heavy] = await Promise.all(['blue', 'red', 'blue-heavy'].map(team =>
-      SceneLoader.LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/soldiers/`, `soldier-${team}.glb`, this.scene)));
+export type ToonClip = {from:number;to:number;fps:number;duration:number};
+export type ToonAtlas = {texture:RawTexture;clips:Record<string,ToonClip>};
+const libraries = new WeakMap<Scene, Map<string,Promise<AssetContainer>>>();
+const atlases = new WeakMap<Scene, Promise<ToonAtlas>>();
+
+/** One source container per team/loadout, shared by crowds and individual giants. */
+export function loadSoldier(scene:Scene, name:string) {
+  let library=libraries.get(scene);
+  if(!library){library=new Map();libraries.set(scene,library);}
+  let pending=library.get(name);
+  if(!pending){
+    pending=SceneLoader.LoadAssetContainerAsync(`${import.meta.env.BASE_URL}assets/soldiers/`,`soldier-${name}.glb`,scene).then(container=>{
+      for(const group of container.animationGroups)group.stop();
+      scene.onDisposeObservable.addOnce(()=>container.dispose());
+      return container;
+    });
+    library.set(name,pending);
   }
-  create(enemy = false, heavy = false) {
-    const prefix = `soldier-${this.id++}:`;
-    const entries = (enemy ? this.red : heavy ? this.heavy : this.blue).instantiateModelsToScene(name => prefix + name, false, {doNotInstantiate: false});
-    const root = new TransformNode(enemy ? 'red-soldier' : 'blue-soldier', this.scene);
-    for (const node of entries.rootNodes) node.parent = root;
-    // Runtime motion uses the game's own clock, which obeys YouTube pause/resume.
-    // The exported GLBs also contain standalone animation clips for DCC/game tools.
-    for (const animation of entries.animationGroups) animation.dispose();
-    const part = (name: string) => root.getDescendants().find(node => node.name === prefix + name) as TransformNode;
-    const weapon = part('weapon');
-    this.rigs.set(root, {leftLeg:part('left-leg'),rightLeg:part('right-leg'),leftArm:part('left-arm'),rightArm:part('right-arm'),head:part('head'),weapon,weaponPosition:weapon.position.clone()});
-    root.metadata = {asset: `soldier-${enemy ? 'red' : 'blue'}.glb`};
+  return pending;
+}
+
+/** The original skeletal clips, baked once offline and sampled independently per troop. */
+export function loadToonAtlas(scene:Scene) {
+  let pending=atlases.get(scene);
+  if(!pending){
+    pending=(async()=>{
+      const base=`${import.meta.env.BASE_URL}assets/soldiers/`;
+      const [metaResponse,dataResponse]=await Promise.all([fetch(base+'toon-animations.json'),fetch(base+'toon-animations.bin')]);
+      if(!metaResponse.ok||!dataResponse.ok)throw new Error('Unable to load Toon Shooter animations');
+      const meta=await metaResponse.json() as {width:number;height:number;clips:Record<string,ToonClip>};
+      const data=new Float32Array(await dataResponse.arrayBuffer());
+      if(data.length!==meta.width*meta.height*4)throw new Error('Invalid Toon Shooter animation atlas');
+      const texture=RawTexture.CreateRGBATexture(data,meta.width,meta.height,scene,false,false,Texture.NEAREST_SAMPLINGMODE,1);
+      texture.name='toon-shooter-bone-animations';
+      scene.onDisposeObservable.addOnce(()=>texture.dispose());
+      return {texture,clips:meta.clips};
+    })();
+    atlases.set(scene,pending);
+  }
+  return pending;
+}
+
+type AnimatedSoldier={groups:Map<string,AnimationGroup>;active?:AnimationGroup};
+export class SoldierAssets {
+  private blue!:AssetContainer;
+  private red!:AssetContainer;
+  private heavy!:AssetContainer;
+  private actors=new WeakMap<TransformNode,AnimatedSoldier>();
+  private id=0;
+  constructor(private scene:Scene){}
+  async load(){
+    [this.blue,this.red,this.heavy]=await Promise.all(['blue','red','blue-heavy'].map(name=>loadSoldier(this.scene,name)));
+  }
+  create(enemy=false,heavy=false){
+    const prefix=`soldier-${this.id++}:`;
+    const container=enemy?this.red:heavy?this.heavy:this.blue;
+    const entries=container.instantiateModelsToScene(name=>prefix+name,false,{doNotInstantiate:true});
+    const root=new TransformNode(enemy?'red-soldier':'blue-soldier',this.scene);
+    for(const node of entries.rootNodes)node.parent=root;
+    const groups=new Map(entries.animationGroups.map((group,i)=>[container.animationGroups[i].name,group]));
+    this.actors.set(root,{groups});
+    root.metadata={asset:`soldier-${enemy?'red':heavy?'blue-heavy':'blue'}.glb`,source:'Quaternius Toon Shooter',animations:[...groups.keys()]};
+    root.onDisposeObservable.addOnce(()=>{
+      for(const group of entries.animationGroups)group.dispose();
+      for(const skeleton of entries.skeletons)skeleton.dispose();
+    });
+    this.animate(root,0,false,false);
     return root;
   }
-  animate(root: TransformNode, time: number, running: boolean, firing: boolean, strideScale = 1) {
-    const rig = this.rigs.get(root);
-    if (!rig) return;
-    const stride = running ? Math.sin(time * 10) : 0;
-    for (const part of [rig.leftLeg, rig.rightLeg, rig.leftArm, rig.rightArm, rig.head]) part.rotationQuaternion = null;
-    rig.leftLeg.rotation.x = stride * .52 * strideScale;
-    rig.rightLeg.rotation.x = -stride * .52 * strideScale;
-    rig.leftArm.rotation.x = stride * .06;
-    rig.rightArm.rotation.x = -stride * .04;
-    rig.head.rotation.z = running ? Math.sin(time * 5) * .025 : Math.sin(time * 2) * .018;
-    rig.weapon.position.copyFrom(rig.weaponPosition);
-    if (firing) rig.weapon.position.z -= Math.max(0, Math.sin(time * Math.PI * 2 / .18)) * .07;
+  animate(root:TransformNode,time:number,running:boolean,firing:boolean,strideScale=1){
+    this.pose(root,time*(running?strideScale:1),running?(firing?'RunFire':'Run'):(firing?'Fire':'Idle'));
+  }
+  pose(root:TransformNode,time:number,name:string,loop=true){
+    const actor=this.actors.get(root);if(!actor)return;
+    const group=actor.groups.get(name);if(!group)return;
+    if(actor.active!==group){actor.active?.stop();group.start(true);group.pause();actor.active=group;}
+    // Sample the game clock explicitly: UI/YouTube pauses never advance the rig.
+    const fps=group.targetedAnimations[0].animation.framePerSecond;
+    const duration=(group.to-group.from)/fps;
+    group.goToFrame(group.from+(loop?time%duration:Math.min(duration,time))*fps);
   }
 }
