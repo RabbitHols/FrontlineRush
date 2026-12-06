@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#101f2a" />
   <meta name="description" content="Conquista il ponte del faro. Recluta soldati e raccogli le armi lungo un percorso a capitoli." />
   <title>Frontline Rush — Guida la tua squadra</title>
-  <script type="module" crossorigin src="/FrontlineRush/assets/game-D5tl_9P6.js"></script>
+  <script type="module" crossorigin src="/FrontlineRush/assets/game-DibCCjib.js"></script>
   <link rel="modulepreload" crossorigin href="/FrontlineRush/assets/vendor-CVzbmMCX.js">
-  <link rel="stylesheet" crossorigin href="/FrontlineRush/assets/game-ClIRTDvv.css">
+  <link rel="stylesheet" crossorigin href="/FrontlineRush/assets/game-DdSchBUD.css">
 </head>
 <body>
   <canvas id="game" aria-label="Campo di battaglia" tabindex="0"></canvas>
@@ -27,16 +27,18 @@
   </div>
   <main id="home" class="screen chapter-home">
     <div class="intro"><div class="eyebrow">LA CAMPAGNA</div><h1>FRONTLINE<br><em>RUSH</em><span class="title-dot">.</span></h1>
-      <article class="chapter-card"><div class="chapter-card-top"><span>CAPITOLO 01</span><span id="chapter-record">0%</span></div>
-        <h2>Il ponte del faro</h2><p>Attraversa il ponte e distruggi i tre carri armati.</p>
+      <article class="chapter-card"><div class="chapter-card-top"><span id="mission-label">CAPITOLO 01</span><span id="chapter-record">0%</span></div>
+        <h2 id="mission-title">Il ponte del faro</h2><p id="mission-copy">Attraversa il ponte e distruggi i tre carri armati.</p>
         <svg class="chapter-path" viewBox="0 0 360 112" role="img" aria-label="Sei tappe: reclutamento, primo fronte, armi, fuoco incrociato, rifornimenti e assalto finale">
           <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#284f64" stroke-width="12" stroke-linecap="round"/>
           <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#76cddd" stroke-width="2" stroke-dasharray="3 7"/>
           <g fill="#173a4e" stroke="#8ed8de" stroke-width="2"><circle cx="22" cy="78" r="13"/><circle cx="88" cy="27" r="13"/><circle cx="159" cy="78" r="13"/><circle cx="227" cy="27" r="13"/><circle cx="298" cy="78" r="13"/><circle cx="338" cy="27" r="17" fill="#d99e49"/></g>
           <g fill="white" text-anchor="middle" dominant-baseline="central" font-family="Arial" font-size="12" font-weight="bold"><text x="22" y="78">1</text><text x="88" y="27">2</text><text x="159" y="78">3</text><text x="227" y="27">4</text><text x="298" y="78">5</text><text x="338" y="27">⚑</text></g>
-        </svg><div class="chapter-details"><span>6 ZONE</span><span>ARMI SULLA MAPPA</span></div>
+        </svg><div class="chapter-details"><span id="mission-length">6 ZONE</span><span id="mission-kind">ARMI SULLA MAPPA</span></div>
       </article>
+      <nav id="training-menu" aria-label="Seleziona missione"></nav>
       <button id="play" class="primary" disabled><span id="play-label">CARICAMENTO…</span><span class="button-symbol">▶</span></button>
+      <button id="skip-training" type="button" class="training-skip">SALTA ADDESTRAMENTO</button>
       <p id="career-goal" role="status">Parti con un soldato. Conquista il tuo esercito.</p>
       <div class="control-tip"><span class="drag-icon">✥</span> <span id="control-tip-text"></span></div>
       <p id="save-status" role="status">Progressi salvati su questo dispositivo</p>
