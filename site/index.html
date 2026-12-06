@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101f2a" />
+  <meta name="description" content="Conquista il ponte del faro. Recluta soldati e raccogli le armi lungo un percorso a capitoli." />
+  <title>Frontline Rush — Guida la tua squadra</title>
+  <script type="module" crossorigin src="/FrontlineRush/assets/game-BpkR1GOo.js"></script>
+  <link rel="modulepreload" crossorigin href="/FrontlineRush/assets/vendor-CVzbmMCX.js">
+  <link rel="stylesheet" crossorigin href="/FrontlineRush/assets/game-Cq0i8JeC.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Campo di battaglia" tabindex="0"></canvas>
+  <div id="vignette"></div>
+  <div id="hit-flash" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Frontline Rush, inizio"><span class="brand-mark">F<span>R</span></span><span class="brand-name">FRONTLINE<span>RUSH</span></span></a>
+    <div class="top-actions"><button id="settings" class="icon-btn" aria-label="Impostazioni" aria-haspopup="dialog">⚙</button><button id="pause" class="icon-btn" aria-label="Pausa" title="Pausa" hidden>⚙</button></div>
+  </header>
+  <div id="hud" hidden>
+    <div class="hud-count" id="army-stat" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v3H4z" fill="currentColor"/><path d="M2 17h20M6 20h12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><strong id="army">1</strong></div>
+    <div class="hud-clock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6m-3 0v3m6 1 2-2"/><circle cx="12" cy="14" r="8"/><path d="M12 9v5l3 2"/></svg><time id="progress-label" aria-label="Tempo trascorso">00:00</time></div>
+    <div class="hud-count" id="kills-stat" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg><strong id="kills">0</strong></div>
+    <span id="round-label" hidden></span>
+  </div>
+  <main id="home" class="screen chapter-home">
+    <div class="intro"><div class="eyebrow">LA CAMPAGNA</div><h1>FRONTLINE<br><em>RUSH</em><span class="title-dot">.</span></h1>
+      <article class="chapter-card"><div class="chapter-card-top"><span>CAPITOLO 01</span><span id="chapter-record">0%</span></div>
+        <h2>Il ponte del faro</h2><p>Attraversa il ponte e distruggi i tre carri armati.</p>
+        <svg class="chapter-path" viewBox="0 0 360 112" role="img" aria-label="Sei tappe: reclutamento, primo fronte, armi, fuoco incrociato, rifornimenti e assalto finale">
+          <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#284f64" stroke-width="12" stroke-linecap="round"/>
+          <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#76cddd" stroke-width="2" stroke-dasharray="3 7"/>
+          <g fill="#173a4e" stroke="#8ed8de" stroke-width="2"><circle cx="22" cy="78" r="13"/><circle cx="88" cy="27" r="13"/><circle cx="159" cy="78" r="13"/><circle cx="227" cy="27" r="13"/><circle cx="298" cy="78" r="13"/><circle cx="338" cy="27" r="17" fill="#d99e49"/></g>
+          <g fill="white" text-anchor="middle" dominant-baseline="central" font-family="Arial" font-size="12" font-weight="bold"><text x="22" y="78">1</text><text x="88" y="27">2</text><text x="159" y="78">3</text><text x="227" y="27">4</text><text x="298" y="78">5</text><text x="338" y="27">⚑</text></g>
+        </svg><div class="chapter-details"><span>6 ZONE</span><span>ARMI SULLA MAPPA</span></div>
+      </article>
+      <button id="play" class="primary" disabled><span id="play-label">CARICAMENTO…</span><span class="button-symbol">▶</span></button>
+      <p id="career-goal" role="status">Parti con un soldato. Conquista il tuo esercito.</p>
+      <div class="control-tip"><span class="drag-icon">✥</span> <span id="control-tip-text"></span></div>
+      <p id="save-status" role="status">Progressi salvati su questo dispositivo</p>
+    </div>
+  </main>
+  <section id="chapter-preview" hidden aria-label="Anteprima del capitolo"><div class="eyebrow">CAPITOLO 01</div><h2>Il ponte del faro</h2><p>Osserva il percorso. Poi guida la squadra.</p><ol id="chapter-preview-beats"></ol><button id="skip-intro" class="secondary">INIZIA ORA</button></section>
+  <aside id="chapter-progress" hidden aria-label="Avanzamento del capitolo"><span class="route-finish" aria-hidden="true">⚑</span><div id="route-track"><i id="route-fill"></i><div id="route-markers"></div><span id="route-player" aria-hidden="true">▲</span></div><strong id="chapter-percent" role="progressbar" aria-label="Percorso completato" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</strong></aside>
+  <div id="chapter-objective" hidden><span id="chapter-stage"></span><strong id="chapter-objective-title"></strong><small id="chapter-hint"></small></div>
+  <div id="powerup-dock"><div id="chapter-weapon" hidden><span id="weapon-name"></span><strong id="weapon-time" role="timer" aria-live="off"></strong><div class="weapon-meter" aria-hidden="true"><i id="weapon-fill"></i></div></div></div>
+  <div id="toast" role="status"></div>
+  <section id="pause-screen" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title"><div class="modal settings-modal"><div class="settings-heading"><h2 id="settings-title">Impostazioni</h2><button id="settings-close" class="icon-btn" aria-label="Chiudi">×</button></div><div class="settings-options"><button id="sound" class="icon-btn" aria-label="Disattiva audio" title="Audio"><span id="sound-icon" aria-hidden="true">♪</span><span id="sound-label"></span><span class="sound-switch" aria-hidden="true"></span></button><div class="language-picker"><button id="language-toggle" type="button" class="icon-btn" aria-label="Lingua" aria-haspopup="menu" aria-expanded="false" aria-controls="language-menu" disabled><span class="language-flag" aria-hidden="true"></span><span class="language-name"></span><span class="language-chevron" aria-hidden="true">⌄</span></button><div id="language-menu" role="menu" aria-label="Lingua" hidden></div></div></div><button id="resume" class="primary">RIPRENDI</button><button id="quit" class="secondary">Torna alla base</button></div></section>
+  <section id="result" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal chapter-result">
+      <h2 id="result-title"></h2>
+      <div id="result-summary">
+        <div id="result-stats" class="result-stats"><div><small>PERCORSO</small><strong class="gold" id="reward">0%</strong></div><div><small>ELIMINATI</small><strong id="result-kills">0</strong></div></div>
+        <p id="result-goal" role="status"></p>
+      </div>
+      <div class="result-actions">
+        <button id="retry" class="primary">RIPROVA IL CAPITOLO <span>▶</span></button>
+        <button id="continue" class="secondary">TORNA ALLA BASE <span>⌂</span></button>
+      </div>
+    </div>
+  </section>
+  <footer id="footer"><span>UN DITO. TUTTO UN ESERCITO.</span><span>CAPITOLO 01</span></footer>
+  <div id="lane-controls" hidden><button id="lane-left" aria-label="Corsia sinistra">←</button><button id="ability" aria-label="Attiva raffica speciale" disabled><span>RAFFICA</span><small id="ability-label">0%</small></button><button id="lane-right" aria-label="Corsia destra">→</button></div>
+<script src="https://www.youtube.com/game_api/v1"></script>
+</body>
+</html>

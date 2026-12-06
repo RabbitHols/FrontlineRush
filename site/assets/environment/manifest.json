@@ -1,0 +1,25 @@
+{
+  "models": [
+    {
+      "file": "island-1.glb",
+      "bytes": 165296,
+      "triangles": 5392
+    },
+    {
+      "file": "island-2.glb",
+      "bytes": 199628,
+      "triangles": 6760
+    },
+    {
+      "file": "island-3.glb",
+      "bytes": 233924,
+      "triangles": 7332
+    },
+    {
+      "file": "island-4.glb",
+      "bytes": 190192,
+      "triangles": 5768
+    }
+  ],
+  "source": "scripts/generate-environment.py"
+}
