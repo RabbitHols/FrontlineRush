@@ -4,18 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#101f2a" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/FrontlineRush/assets/ui/frontline-logo-32.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/FrontlineRush/assets/ui/frontline-logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/FrontlineRush/assets/ui/frontline-logo-180.png" />
   <meta name="description" content="Conquista il ponte del faro. Recluta soldati e raccogli le armi lungo un percorso a capitoli." />
   <title>Frontline Rush — Guida la tua squadra</title>
-  <script type="module" crossorigin src="/FrontlineRush/assets/game-DwS1FeXh.js"></script>
+  <script type="module" crossorigin src="/FrontlineRush/assets/game-DhbVLqUl.js"></script>
   <link rel="modulepreload" crossorigin href="/FrontlineRush/assets/vendor-CVzbmMCX.js">
-  <link rel="stylesheet" crossorigin href="/FrontlineRush/assets/game-DdSchBUD.css">
+  <link rel="stylesheet" crossorigin href="/FrontlineRush/assets/game-B70QzHhi.css">
 </head>
 <body>
   <canvas id="game" aria-label="Campo di battaglia" tabindex="0"></canvas>
   <div id="vignette"></div>
   <div id="hit-flash" aria-hidden="true"></div>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Frontline Rush, inizio"><span class="brand-mark">F<span>R</span></span><span class="brand-name">FRONTLINE<span>RUSH</span></span></a>
+    <a class="brand" href="./" aria-label="Frontline Rush, inizio"><span class="brand-mark brand-emblem"><img src="/FrontlineRush/assets/ui/frontline-logo-180.png" alt="" width="44" height="44" /></span><span class="brand-name">FRONTLINE<span>RUSH</span></span></a>
     <div class="top-actions"><button id="settings" class="icon-btn" aria-label="Impostazioni" aria-haspopup="dialog">⚙</button><button id="pause" class="icon-btn" aria-label="Pausa" title="Pausa" hidden>⚙</button></div>
   </header>
   <div id="hud" hidden>
@@ -26,22 +29,29 @@
     <div id="lucky-match" hidden role="status"><span aria-hidden="true">✦</span><strong>LUCKY MATCH</strong><span aria-hidden="true">✦</span></div>
   </div>
   <main id="home" class="screen chapter-home">
-    <div class="intro"><div class="eyebrow">LA CAMPAGNA</div><h1>FRONTLINE<br><em>RUSH</em><span class="title-dot">.</span></h1>
-      <article class="chapter-card"><div class="chapter-card-top"><span id="mission-label">CAPITOLO 01</span><span id="chapter-record">0%</span></div>
-        <h2 id="mission-title">Il ponte del faro</h2><p id="mission-copy">Attraversa il ponte e distruggi i tre carri armati.</p>
-        <svg class="chapter-path" viewBox="0 0 360 112" role="img" aria-label="Sei tappe: reclutamento, primo fronte, armi, fuoco incrociato, rifornimenti e assalto finale">
-          <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#284f64" stroke-width="12" stroke-linecap="round"/>
-          <path d="M22 78 C65 78 46 27 88 27 S125 78 159 78 S192 27 227 27 S265 78 298 78 L338 27" fill="none" stroke="#76cddd" stroke-width="2" stroke-dasharray="3 7"/>
-          <g fill="#173a4e" stroke="#8ed8de" stroke-width="2"><circle cx="22" cy="78" r="13"/><circle cx="88" cy="27" r="13"/><circle cx="159" cy="78" r="13"/><circle cx="227" cy="27" r="13"/><circle cx="298" cy="78" r="13"/><circle cx="338" cy="27" r="17" fill="#d99e49"/></g>
-          <g fill="white" text-anchor="middle" dominant-baseline="central" font-family="Arial" font-size="12" font-weight="bold"><text x="22" y="78">1</text><text x="88" y="27">2</text><text x="159" y="78">3</text><text x="227" y="27">4</text><text x="298" y="78">5</text><text x="338" y="27">⚑</text></g>
-        </svg><div class="chapter-details"><span id="mission-length">6 ZONE</span><span id="mission-kind">ARMI SULLA MAPPA</span></div>
-      </article>
-      <nav id="training-menu" aria-label="Seleziona missione"></nav>
-      <button id="play" class="primary" disabled><span id="play-label">CARICAMENTO…</span><span class="button-symbol">▶</span></button>
-      <button id="skip-training" type="button" class="training-skip">SALTA ADDESTRAMENTO</button>
-      <p id="career-goal" role="status">Parti con un soldato. Conquista il tuo esercito.</p>
-      <div class="control-tip"><span class="drag-icon">✥</span> <span id="control-tip-text"></span></div>
-      <p id="save-status" role="status">Progressi salvati su questo dispositivo</p>
+    <div class="intro home-layout">
+      <section class="home-hero" aria-labelledby="home-title">
+        <div class="home-heading"><div class="eyebrow">LA TUA SQUADRA TI ASPETTA</div><h1 id="home-title">FRONTLINE<br><em>RUSH</em></h1><p class="home-tagline">Un soldato. Un esercito. Un ponte da conquistare.</p></div>
+        <div class="home-guide"><div class="home-guide-glow" aria-hidden="true"></div><img src="/FrontlineRush/assets/ui/tutorial-soldier.png" alt="" width="240" height="300" fetchpriority="high" /><p>Ti guido io. Prova le missioni di addestramento, poi affrontiamo il ponte!</p></div>
+        <ol class="home-objectives"><li><span aria-hidden="true">01</span><strong>Recluta la squadra</strong></li><li><span aria-hidden="true">02</span><strong>Conquista i potenziamenti</strong></li><li><span aria-hidden="true">03</span><strong>Distruggi i generatori</strong></li></ol>
+      </section>
+      <section class="home-missions" aria-labelledby="home-missions-title">
+        <div class="home-missions-heading"><h2 id="home-missions-title">SCEGLI LA MISSIONE</h2><span id="training-completion"></span></div>
+        <nav id="training-menu" aria-label="Seleziona missione"></nav>
+        <article class="chapter-card" aria-labelledby="mission-title">
+          <div class="chapter-card-top"><span id="mission-label">CAPITOLO 01</span><span id="chapter-record">0%</span></div>
+          <h2 id="mission-title">Il ponte del faro</h2><p id="mission-copy">Attraversa il ponte e distruggi i quattro carri e i loro generatori.</p>
+          <div class="chapter-path" role="img" aria-label="Sei tappe: reclutamento, primo fronte, armi, fuoco incrociato, rifornimenti e assalto finale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>⚑</span></div>
+          <div class="chapter-details"><span id="mission-length">6 ZONE</span><span id="mission-kind">ARMI SULLA MAPPA</span></div>
+        </article>
+        <div class="home-launch">
+          <button id="play" class="primary" disabled><span id="play-label">CARICAMENTO…</span><span class="button-symbol" aria-hidden="true">▶</span></button>
+          <button id="skip-training" type="button" class="training-skip">SALTA ADDESTRAMENTO</button>
+        </div>
+        <p id="career-goal" role="status">Parti con un soldato. Conquista il tuo esercito.</p>
+        <div class="control-tip"><span class="drag-icon" aria-hidden="true">✥</span><span id="control-tip-text"></span></div>
+        <p id="save-status" role="status">Progressi salvati su questo dispositivo</p>
+      </section>
     </div>
   </main>
   <section id="chapter-preview" hidden aria-label="Anteprima del capitolo"><div class="eyebrow">CAPITOLO 01</div><h2>Il ponte del faro</h2><p>Osserva il percorso. Poi guida la squadra.</p><ol id="chapter-preview-beats"></ol><button id="skip-intro" class="secondary">INIZIA ORA</button></section>
